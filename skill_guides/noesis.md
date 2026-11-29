@@ -20,6 +20,40 @@ installed noesis version. Use `noesis <command> --help` for anything not covered
 - To read what is already known before a task, use `noesis search` (add `--briefing digest` or
   `synthesis` for a briefing).
 
+## Answer ordinary questions
+
+Choose evidence from the question itself. The user can ask in plain language.
+
+- “Why did we choose Neo4j?” Search private project memory. From the project repository run
+  `noesis search "Neo4j database choice" --briefing digest --json`. For another project, pass
+  `--project <key>` or `--target-root <path>`. Check `result.scope` and `result.warnings`
+  before drawing a conclusion, especially if the search covered only space-wide records.
+- “Which Neo4j versions are supported today?” Use the host agent’s online search, read the
+  current vendor documentation, and link the page supporting the answer.
+- “Does our original rationale still hold today?” Look up the recorded rationale locally and
+  check the relevant public facts online. Send only the public part of the question online.
+  Cite the project record for the original rationale, link the current source for what holds
+  today, and explain how the two support your assessment.
+- “What is a graph database?” Answer stable general questions directly when you know the answer.
+
+For a project decision, read the digest evidence and check the hit’s project and authority.
+If the rationale is unclear or the excerpt is incomplete, inspect the exact revision with
+`noesis record get <ID> --revision <N> --json`. Cite the supporting record as
+`<ID>@<N>` alongside the claim. A high rank or a relevant title alone cannot establish why
+a decision was made. If only a proposal explains the choice, cite it as a proposed rationale
+and say that adoption is unconfirmed. If relevant records disagree, cite the conflicting
+revisions and explain what remains unresolved.
+
+An exit status of 0 with `ok: true` and no relevant evidence means you found no supporting
+record in the reported scope. A failed lookup means you could not check that source. For a
+CLI failure use the exit status and `error.code` to explain what failed. If either lookup in
+a mixed question fails, answer from the evidence you could verify and identify the part that
+remains open. Ask one focused question only if the missing detail would change the answer.
+
+Answering a question is read-only. When the user explicitly asks to remember new information,
+use the remember workflow below with the intended project scope and a source for the new
+information (for example, `agent_session:<id>` for a reason the user supplied in this session).
+
 ## Which env file
 
 The env file decides the state dir (where capture flags and the journal live), the store
