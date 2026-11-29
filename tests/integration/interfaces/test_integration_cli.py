@@ -168,6 +168,22 @@ def test_the_guide_pins_the_hooks_env_file_and_verifies_capture(
     assert "`result.enabled` is `true`" in guide
 
 
+def test_the_cli_delivers_question_guidance_before_the_command_reference(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert run(["skills", "get", "noesis"]) == 0
+    guide = capsys.readouterr().out
+    _, header, remainder = guide.partition("## Answer ordinary questions\n")
+    assert header
+    guidance, _, _ = remainder.partition("\n## ")
+
+    assert "--briefing digest --json" in guidance
+    assert "noesis record get <ID> --revision <N> --json" in guidance
+    assert "online search" in guidance
+    assert "remember workflow" in guidance
+    assert guide.index(header) < guide.index("## Which env file")
+
+
 def test_every_command_in_the_guide_exists(capsys: pytest.CaptureFixture[str]) -> None:
     run(["skills", "get", "noesis"])
     guide: str = capsys.readouterr().out
