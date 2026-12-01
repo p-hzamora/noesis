@@ -61,6 +61,6 @@ runs, the other commands fail with `KNOWLEDGE_204_STORE_NOT_INITIALISED`, naming
 | `KNOWLEDGE_208_SPACE_NOT_FOUND` | 1 | The configured space does not exist: run `noesis store init`. |
 | `KNOWLEDGE_061_INVALID_CATALOG_NAME`, `KNOWLEDGE_062_INVALID_CATALOG_PREREQUISITE`, `KNOWLEDGE_261_CATALOG_ENTRY_NOT_FOUND`, `KNOWLEDGE_262_CATALOG_ENTRY_ALREADY_EXISTS` | 1 | Catalog commands: see [catalog.md](catalog.md). |
 
-Exit 2 (usage, nothing read or written): a missing `--idempotency-key`, `--type`, `--title`,
-`--subtype`, `--body` or source, a malformed `--source`, an unknown source kind or subtype.
+Exit 2 (usage, nothing read or written): a missing record ID, a missing `--expected-revision` or
+`--idempotency-key` on `revise`, or a malformed source option.
 A missing password exits 1 with `CORE_001_INVALID_CONFIGURATION` naming `NOESIS_NEO4J_PASSWORD`.

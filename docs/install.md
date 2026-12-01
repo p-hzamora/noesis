@@ -70,7 +70,8 @@ source edits apply at once.
 
 ```bash
 noesis config init                       # writes ~/.config/noesis/.env
-noesis doctor                            # checks folders, git, the curator CLI, hooks
+noesis store init                        # prepare the configured Neo4j store for capture
+noesis doctor                            # check the store, curator CLI and hook registration
 ```
 
 ## 2. The agent skill
@@ -100,7 +101,7 @@ mkdir -p ~/.claude/skills && cp -R skills/noesis ~/.claude/skills/   # Claude Co
 To capture work automatically, add noesis's hooks to Claude Code:
 
 ```bash
-noesis integrate claude-code install          # preview the change to ~/.claude/settings.json
+noesis integrate claude-code install          # preview the change to the active Claude profile
 noesis integrate claude-code install --yes    # write it (a timestamped backup is kept)
 ```
 

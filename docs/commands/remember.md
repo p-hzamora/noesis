@@ -1,9 +1,7 @@
 # noesis remember
 
 Capture knowledge or an experience on purpose: with its scope and sources, checked against what
-the store already holds, and with optional proposed relations to other records. It replaces
-the capture subcommand of `record` ([ADR-0007](../adr/0007-remember.md)); the old command still
-works and forwards here (see [record.md](record.md)). Needs `NOESIS_NEO4J_PASSWORD` like every record command;
+the store already holds, and with optional proposed relations to other records. It needs `NOESIS_NEO4J_PASSWORD` like every record command;
 `--help` and usage errors never connect.
 
 ```text
@@ -21,8 +19,7 @@ noesis remember --as experience --body <text|-> [--subtype observation|outcome|f
 
 ## What it does
 
-1. Validates, redacts secrets, resolves the actor, scope and sources exactly as the old
-   capture command did: it calls the same capture handlers. Knowledge is always written `proposed`; an
+1. Validates, redacts secrets, resolves the actor, scope and sources through the capture handlers. Knowledge is always written `proposed`; an
    experience has no status.
 2. Looks for records that resemble the new one (same space, applicable scope). A record whose
    word overlap with the new text is at least 0.80 and of the same type is listed under
@@ -38,8 +35,7 @@ were.
 ## Options
 
 - `--as knowledge|experience` (required). `--title` and `--subtype` are required for knowledge.
-- `--source <kind>:<locator>` / `--source-id <ULID>`: at least one; same kinds and rules as
-  the old capture command. `--body -` reads stdin.
+- `--source <kind>:<locator>` / `--source-id <ULID>`: provide at least one source. `noesis remember --help` lists the source kinds. `--body -` reads stdin.
 - Scope: `--space-wide` (no project), `--project <key>`, `--target-root <path>` (the repository
   name of that checkout; none when it has no repository), else the git repository of the working
   directory. They are mutually exclusive. `result.scope` says which one applied.

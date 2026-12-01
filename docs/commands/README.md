@@ -19,7 +19,7 @@ layer, see [workflows](../workflows/README.md); for the ideas behind the CLI, se
 
 ## Every command
 
-- `--json` prints one envelope instead of text: `{"ok": true, "result": {...}}` on success,
+- The hook reads JSON from stdin and exits silently. For commands with results, `--json` prints one envelope instead of text: `{"ok": true, "result": {...}}` on success,
   `{"ok": false, "error": {"code", "title", "message", "metadata", "next_steps"}}` on failure.
 - `--help` describes the command.
 - Top-level `noesis --env-file <file>` overrides the configuration file (default: the

@@ -114,7 +114,7 @@ noesis capture status --session s1          # text
 noesis capture status --session s1 --json   # {"ok": true, "result": {...}}
 ```
 
-Every noesis command returns the same envelope with `--json`:
+Commands that return results use the same envelope with `--json`:
 
 ```json
 {"ok": false, "error": {"code": "CORE_002_VAULT_NOT_CONFIGURED", "message": "...",
@@ -161,8 +161,7 @@ make run ARGS="--help"             # explore the commands
 make run ARGS="doctor --json"      # check your setup
 make sandbox-hook                  # simulate a Claude Code session (dry run, free)
 make sandbox-hook MODE=live        # same, with the real curator (haiku, a few cents at most)
-eval "$(make -s sandbox-env)"      # point `uv run noesis …` at the sandbox in this shell
-uv run noesis capture runs --session <id printed by sandbox-hook>
+# sandbox-hook prints the captured session journal and brief path.
 make sandbox-clean
 ```
 

@@ -22,7 +22,11 @@ installed noesis version. Use `noesis <command> --help` for anything not covered
 
 ## Answer ordinary questions
 
-Choose evidence from the question itself. The user can ask in plain language.
+Choose evidence from the question itself. When someone asks how to tackle a task, lead with
+the recommended tools and steps. Attribute a recommendation to a note by its title, or
+describe the source in plain language if it has no useful title. Show internal Noesis IDs
+only when the user explicitly asks for them. This includes shortened IDs, record/revision
+references and node IDs in links. A request for sources can be answered with source names.
 
 - “Why did we choose Neo4j?” Search private project memory. From the project repository run
   `noesis search "Neo4j database choice" --briefing digest --json`. For another project, pass
@@ -38,11 +42,12 @@ Choose evidence from the question itself. The user can ask in plain language.
 
 For a project decision, read the digest evidence and check the hit’s project and authority.
 If the rationale is unclear or the excerpt is incomplete, inspect the exact revision with
-`noesis record get <ID> --revision <N> --json`. Cite the supporting record as
-`<ID>@<N>` alongside the claim. A high rank or a relevant title alone cannot establish why
-a decision was made. If only a proposal explains the choice, cite it as a proposed rationale
-and say that adoption is unconfirmed. If relevant records disagree, cite the conflicting
-revisions and explain what remains unresolved.
+`noesis record get <ID> --revision <N> --json`. Keep the exact reference for verification.
+A high rank or a relevant title alone cannot establish why a decision was made. Describe a
+proposal as a suggestion. If relevant records disagree, name the sources and explain what
+remains unresolved. When only a playbook turns up, say “Your CLI playbook suggests …”.
+A scoped search can tell you what it found. It cannot establish that the user has never
+built a CLI or that the entire store lacks an example.
 
 An exit status of 0 with `ok: true` and no relevant evidence means you found no supporting
 record in the reported scope. A failed lookup means you could not check that source. For a
@@ -205,7 +210,7 @@ noesis record get <ID> [--revision <N>] --json
   (`error.metadata.commit_outcome: unknown`): retry with the same key; if the record exists you get
   it back, otherwise it is written once. Do not report the record as stored until a call succeeds.
   Never loop: tell the user to start Neo4j and run `noesis doctor`.
-- At least one source is required: `--source <kind>:<locator>` (repeatable; kinds `commit` with the
+- For `remember`, supply at least one source: `--source <kind>:<locator>` (repeatable; kinds `commit` with the
   full sha, `agent_session`, `file_version` as `vault://<vault_key>/<path>`, `url`, `work_brief`) and
   `--source-id <ULID>` for a source already stored. `--body -` reads the text from stdin; the body
   is never read from stdin implicitly.
@@ -227,8 +232,7 @@ noesis record get <ID> [--revision <N>] --json
 
 ## Remember something on purpose
 
-`noesis remember` is the way to record a lesson, decision or observation yourself (it replaces
-the older capture subcommand of `record`). It checks the store for
+`noesis remember` is the way to record a lesson, decision or observation yourself. It checks the store for
 records that resemble yours before writing, and never merges or promotes anything.
 
 ```bash
@@ -561,7 +565,8 @@ retrieval work without a semantic index. Scope defaults to the git repository pl
 records; unknown projects return space-wide records with a warning.
 
 Only authoritative Knowledge supports constraints or decisions. PROPOSED and SUPERSEDED
-records are unconfirmed context. Use exact record/revision citations; omitted records cannot
+records are unconfirmed context. Use exact record/revision citations internally to verify evidence;
+follow “Answer ordinary questions” when presenting sources to the user. Omitted records cannot
 support claims. Source locators are provenance, never files to open for recall. Tools come
 from live scoped recommendations and only observed availability makes them usable; retain
 per-runtime reasons. Links discover records but never imply endorsement.

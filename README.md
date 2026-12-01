@@ -49,6 +49,8 @@ the file.
 
 ## Command line
 
+Find worked examples and every command’s flags in the [Noesis CLI cheat sheet](docs/cli-cheatsheet.md).
+
 ```text
 noesis --help | --version
 noesis config show|init [--json]
@@ -56,18 +58,22 @@ noesis doctor [--json]
 noesis update check [--json]                # is this checkout behind its origin? (exit 0 always)
 noesis curate brief --brief-file FILE [--dry-run]   # the curator judges a work brief, then stores proposed records ([details](docs/commands/curate.md))
 noesis curate apply --decisions-file FILE|- [--dry-run] # store candidates you wrote, no curator
-noesis curate parked | retry TICKET|--all [--yes]  # failed curations
+noesis curate parked
+noesis curate retry TICKET|--all [--yes]  # failed curations
 noesis search TEXT [--project P]            # find records and resources; --briefing digest|synthesis for a briefing
 noesis remember --as knowledge|experience ...   # capture a record on purpose ([details](docs/commands/remember.md))
 noesis record revise|get ...                # revise and read records of the knowledge store
 noesis import run | file ...                # import a notes vault as proposed records (reads NOESIS_VAULT_DIR)
-noesis capture on|off|status|runs [--session ID] [--mode live|dry-run] [--parent ID] [--children]
+noesis capture on [--session ID] [--mode live|dry-run] [--parent ID]
+noesis capture off|status [--session ID]
+noesis capture runs [--session ID] [--children]
 noesis hook claude-code                     # stdin: Claude Code hook JSON (always exits 0)
-noesis integrate claude-code install|uninstall|status [--settings F] [--yes]
+noesis integrate claude-code install|uninstall [--settings F] [--yes]
+noesis integrate claude-code status [--settings F]
 noesis skills list | get NAME               # guides for agent skills
 ```
 
-Every command accepts `--json` (a `{"ok": ..., "result" | "error": ...}` envelope) and
+The hook reads JSON from stdin and exits silently. Other commands with results accept `--json` (a `{"ok": ..., "result" | "error": ...}` envelope) and
 `--help`. Exit codes: `0` ok, `1` the operation failed, `2` invalid command line.
 
 New to command-line tools? Read [`docs/cli-primer.md`](docs/cli-primer.md).
