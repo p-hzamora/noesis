@@ -1,4 +1,4 @@
-"""What `noesis remember` and the deprecated capture subcommand of `record` share: scope and execution."""
+"""Project scope resolution and handler execution for `noesis remember`."""
 
 import asyncio
 from pathlib import Path
@@ -25,7 +25,7 @@ def resolve_scope(
 
     `--space-wide` anchors to none; `--project` names it; `--target-root` uses that checkout's
     repository name (none when it has no repository of its own); otherwise the repository of the
-    working directory, as the capture subcommand of `record` always did.
+    working directory.
 
     Returns:
         The project reference (None for space-wide) and its source: `space_wide`, `option`,

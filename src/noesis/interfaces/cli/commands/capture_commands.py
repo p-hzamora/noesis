@@ -131,7 +131,7 @@ def capture_on(
         CaptureModeEnum | None,
         typer.Option(
             "--mode",
-            help="live: curate into the vault; dry-run: only store briefs. Default: keep the "
+            help="live: curate into the knowledge store; dry-run: only store briefs. Default: keep the "
             "session's mode (live for a new one).",
         ),
     ] = None,

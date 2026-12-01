@@ -16,7 +16,7 @@ from .state import CliState
 
 PROGRAM: str = "noesis"
 EPILOG: str = (
-    "Every command accepts --json and --help. "
+    "Use --help for options. Commands with results accept --json. The hook reads JSON from stdin. "
     "Exit codes: 0 ok, 1 the operation failed, 2 invalid command line."
 )
 
