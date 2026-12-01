@@ -96,7 +96,10 @@ hook() {
   } > "$transcript"
 
   echo "== 1. switch capture on ($mode) for session $session"
-  noesis_in "$repo" capture on --session "$session" --mode "$mode"
+  local stored_session
+  stored_session=$(noesis_in "$repo" capture on --session "$session" --mode "$mode" --json |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["session_id"])')
+  echo "capture session: $stored_session"
   echo "== 2. PostToolUse hook after the commit (what Claude Code sends on stdin)"
   printf '{"session_id":"%s","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"git commit -m x"},"cwd":"%s","transcript_path":"%s"}' \
     "$session" "$repo" "$transcript" | noesis_in "$repo" hook claude-code
@@ -106,12 +109,12 @@ hook() {
   if [ "$mode" = live ]; then
     echo "== waiting for the detached curator (up to 90s)..."
     for _ in $(seq 90); do
-      find "$SANDBOX/state/capture/briefs/$session" -name '*.result.json' -size +0 2>/dev/null | grep -q . && break
+      find "$SANDBOX/state/capture/briefs/$stored_session" -name '*.result.json' -size +0 2>/dev/null | grep -q . && break
       sleep 1
     done
   fi
   echo "== 4. journal"
-  noesis capture runs --session "$session"
+  noesis_in "$repo" capture runs --session "$stored_session"
   echo "== 5. parked curations"
   noesis curate parked
 }
