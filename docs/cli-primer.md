@@ -7,9 +7,12 @@ top to bottom once; afterwards use the checklist at the end when you design a co
 
 ```text
 $ noesis search "ttl cache" --project demo --json
-  └─┬──┘ └──┬───┘ └────┬────┘ └────┬────┘ └─┬─┘
- program command  argument      option     flag
-                (positional) (key value) (on/off)
+  └─┬──┘ └─┬──┘ └────┬────┘ └─────┬──────┘ └─┬──┘
+    │      │         │            │          └─ flag (on/off)
+    │      │         │            └─ option (name + value)
+    │      │         └─ argument (positional)
+    │      └─ command
+    └─ program
 ```
 
 1. The **shell** splits the line into words (`argv`), honouring quotes: `"ttl cache"` is
@@ -27,7 +30,7 @@ $ noesis search "ttl cache" --project demo --json
 noesis = "noesis.interfaces.cli.app:main"
 ```
 
-Installing it (`install.sh`, `uv tool install`, `pipx install` or `make install`; see
+Installing it (`install.sh`, or `make install` for development; see
 [install.md](install.md)) creates a small `noesis` launcher in `~/.local/bin`
 that imports and calls `main()`. During development, `uv run noesis …` (or `make run ARGS="…"`) does the same from the source tree without installing anything.
 

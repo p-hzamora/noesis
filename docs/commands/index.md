@@ -29,7 +29,7 @@ noesis index embedder serve [--json]
 ## Semantic search setup (English only)
 
 ```text
-uv tool install --force 'noesis[semantic]'   # numpy, onnxruntime (CPU), tokenizers; no torch
+curl -LsSf https://raw.githubusercontent.com/p-hzamora/noesis/main/install.sh | NOESIS_EXTRAS=semantic sh   # numpy, onnxruntime (CPU), tokenizers; no torch
 noesis store init                            # adds the `retrieval_semantic` schema step
 noesis index model prepare                   # the only download: ~133 MB, verified, cached
 noesis index embedder serve                  # foreground; supervise it yourself

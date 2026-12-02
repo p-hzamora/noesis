@@ -18,15 +18,17 @@ noesis config init                       # writes ~/.config/noesis/.env
 noesis doctor                           # checks folders, git, the curator CLI, and whether this checkout is behind origin
 ```
 
-The installer uses `uv` if you have it, otherwise `pipx`, otherwise a private virtual
-environment built with Python 3.14+. From a checkout, `./install.sh` installs that checkout;
-`make install` does an editable install for development. Options, manual installs and
-uninstalling: [docs/install.md](docs/install.md).
+The installer needs [uv](https://docs.astral.sh/uv/), which also provides Python 3.14. If uv is
+not on your `PATH`, it downloads a private copy first (your `PATH` and shell profile are not
+changed). It then installs the agent skill with `noesis skills install`. From a checkout,
+`./install.sh` installs that checkout; `make install` does an editable install for
+development. Options and uninstalling: [docs/install.md](docs/install.md).
 
 ## Use it from Claude Code
 
 ```bash
-npx skills add p-hzamora/noesis --skill noesis -g   # teach agents the CLI (or copy skills/noesis/)
+noesis skills install                         # teach agents the CLI (install.sh already ran it; or: npx skills add p-hzamora/noesis --skill noesis -g)
+noesis skills status                          # after upgrading: is the installed skill current?
 noesis integrate claude-code install          # preview the hooks diff for ~/.claude/settings.json
 noesis integrate claude-code install --yes    # write it (a timestamped backup is kept)
 noesis doctor

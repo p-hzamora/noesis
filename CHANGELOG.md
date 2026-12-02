@@ -7,6 +7,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- `install.sh` installs with uv only, on Python 3.14 (`>=3.14` picked 3.15, where `noesis[semantic]`
+  has no onnxruntime wheels). When uv is not on `PATH` it says so and downloads a private copy into
+  `~/.local/share/noesis/uv` (no `PATH` or profile change); `--uninstall` removes it. It runs
+  `skills install` and, on `--uninstall`, `skills uninstall`; a skill folder linked by
+  `npx skills add` is left alone (the script reports `skills status`). `NOESIS_EXTRAS=semantic` installs the
+  extra. The pipx and venv installers and `NOESIS_INSTALLER` / `NOESIS_BIN_DIR` are gone.
+- `next_steps` no longer print raw `uv` commands: `update check` suggests `<checkout>/install.sh`,
+  a missing config template and the semantic setup suggest `install.sh`.
+
 ### Removed
 
 - `noesis recall` and `noesis record capture`, in favour of `noesis search` and `noesis remember`.
@@ -21,6 +32,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   capture tests from ambient Codex session identifiers.
 
 ### Added
+
+- `skills install [--dir PATH]` writes the agent skill stub (default `$CLAUDE_CONFIG_DIR/skills`
+  or `~/.claude/skills`) and `skills uninstall` removes it, so the skill installs without a
+  checkout or Node.js. The stub now ships in the wheel. `skills status [--dir PATH]` compares the
+  installed stub with this version's (`current`, `outdated` or `missing`, following a link made by
+  `npx skills add`) and names the command that refreshes it.
 
 - Optional semantic search (C5b, English only): `noesis[semantic]` extra (CPU ONNX, no torch),
   pinned `BAAI/bge-small-en-v1.5` in Neo4j's native 384-dim cosine vector index over

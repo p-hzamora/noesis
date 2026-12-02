@@ -314,6 +314,15 @@ exits 0. `index status` shows a `semantic` block with a `next_step`; never start
 download the model on the user's behalf. `rebuild` without `--yes`, or naming an unregistered
 `--projection`, is a usage error (exit 2). Text search needs none of them.
 
+Install the extra with `install.sh` and `NOESIS_EXTRAS=semantic`, never as the bare name
+`noesis[semantic]`: that resolves an unrelated PyPI package of the same name.
+The embedder is meant to run as a user service started at login, so capture's detached `index sync`
+and `search` always find it (macOS: a LaunchAgent `com.noesis.embedder` running
+`noesis index embedder serve` with `RunAtLoad` and `KeepAlive`, loaded with
+`launchctl bootstrap gui/$(id -u) <plist>`). Check it with `index status`: `semantic.runtime`
+`running` means it answers. When it is `not_running`, tell the user to start or reload the service;
+do not run `serve` yourself.
+
 ## Assertions and review (Neo4j)
 
 An assertion says how two records relate; every proposal waits in a queue for a decision. Both
@@ -462,6 +471,8 @@ noesis [--env-file <path>] doctor --json                       # state dir, git,
 noesis [--env-file <path>] config show --json                  # effective settings and their file
 noesis [--env-file <path>] config init [--vault-dir <folder>] # create the env file (default ~/.config/noesis/.env); the vault is read only by `import run`
 noesis update check --json                             # behind / ahead / diverged / up_to_date / unknown vs origin; exit 0 always
+noesis skills install [--dir <path>] --json            # write this version's skill stub (default ~/.claude/skills); skills uninstall removes it
+noesis skills status [--dir <path>] --json             # installed stub current | outdated | missing (read-only); next_steps names the refresh
 noesis integrate claude-code status --json             # hooks in the user settings file only
 noesis integrate claude-code install                   # preview; add --yes to write
 ```

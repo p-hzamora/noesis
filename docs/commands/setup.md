@@ -10,4 +10,7 @@ the skill: [install](../install.md).
 | `config init` | Write a commented configuration file to `~/.config/noesis/.env` (or `--env-file`). | `--vault-dir <path>` writes `NOESIS_VAULT_DIR` (the vault `import run` reads); `--force` overwrites an existing file |
 | `skills list` | List the guides this noesis version ships. | |
 | `skills get <name>` | Print a guide, what an agent reads before using noesis (e.g. `noesis`). | |
+| `skills install` | Write this version's skill stub to `<dir>/noesis/SKILL.md`; reports `created`, `updated` or `unchanged`. Safe to re-run; `install.sh` runs it. Refuses a linked skill folder (`INTEGRATION_108_SKILL_PATH_IS_LINK`); a write failure is `INTEGRATION_109_SKILL_WRITE_FAILED` (exit 1). | `--dir <path>` (default `$CLAUDE_CONFIG_DIR/skills` or `~/.claude/skills`) |
+| `skills status` | Compare the installed stub with this version's: `current`, `outdated` or `missing`. Read-only; follows a skill folder linked by `npx skills add` (`linked: true`). `next_steps` names the refresh command: `npx skills update noesis -g -y` for a linked skill, `noesis skills install` otherwise. Exit 0. | `--dir <path>` |
+| `skills uninstall` | Remove the stub `skills install` wrote; reports `removed` or `absent`. | `--dir <path>` |
 | `update check` | Compare the checkout noesis runs from with its origin. Exit 0 for every verdict. | |
