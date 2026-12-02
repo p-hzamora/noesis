@@ -18,7 +18,7 @@ from .socket_text_embedder import SocketTextEmbedder
 
 OPTIONAL_MODULES: tuple[str, ...] = ("numpy", "onnxruntime", "tokenizers")
 SETUP_NEXT_STEP: str = (
-    "Install the optional extra (`uv tool install --force 'noesis[semantic]'`), run "
+    "Install the optional extra (`curl -LsSf https://raw.githubusercontent.com/p-hzamora/noesis/main/install.sh | NOESIS_EXTRAS=semantic sh`), run "
     "`noesis index model prepare`, start `noesis index embedder serve`, then "
     "`noesis index rebuild --yes`."
 )

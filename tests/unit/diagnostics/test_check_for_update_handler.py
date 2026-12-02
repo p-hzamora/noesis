@@ -56,7 +56,7 @@ async def test_behind_reports_short_shas_and_the_update_steps() -> None:
     assert dto.dirty is True
     assert dto.next_steps == (
         f"git -C {CHECKOUT} pull",
-        f"uv tool install --reinstall {CHECKOUT}",
+        f"{CHECKOUT}/install.sh",
     )
 
 

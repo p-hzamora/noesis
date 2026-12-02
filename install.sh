@@ -1,24 +1,29 @@
 #!/bin/sh
-# Install the `noesis` command.
+# Install the `noesis` command and its agent skill.
 #
 #   curl -LsSf https://raw.githubusercontent.com/p-hzamora/noesis/main/install.sh | sh
 #   ./install.sh                 # from a checkout: installs that checkout
 #   ./install.sh --uninstall
 #
-# It uses the first installer it finds: uv, then pipx, then a private virtual environment
-# built with Python 3.14+. Environment variables:
-#   NOESIS_SOURCE       what to install: a git URL or a local path (default: this checkout
-#                       when run from one, else the GitHub repository)
-#   NOESIS_REF          git branch, tag or commit for a git source (default: main)
-#   NOESIS_INSTALLER    force one of: uv, pipx, venv
-#   NOESIS_HOME         venv installer only: where the venv lives (default: ~/.local/share/noesis)
-#   NOESIS_BIN_DIR      venv installer only: where the launcher goes (default: ~/.local/bin)
+# noesis is installed with uv (https://docs.astral.sh/uv/), which also downloads Python 3.14
+# when the system has none. If uv is not on your PATH, this script first downloads a private copy
+# into $NOESIS_HOME/uv; your PATH and shell profile are not changed. Then it runs
+# `noesis skills install`, which writes the agent skill to ~/.claude/skills/noesis (a skill
+# installed by `npx skills add` is a link: the script only reports `noesis skills status`).
+# Environment variables:
+#   NOESIS_SOURCE        what to install: a git URL or a local path (default: this checkout
+#                        when run from one, else the GitHub repository)
+#   NOESIS_REF           git branch, tag or commit for a git source (default: main)
+#   NOESIS_HOME          where the private uv goes (default: ~/.local/share/noesis)
+#   NOESIS_EXTRAS        optional extras, comma-separated (e.g. semantic)
 set -eu
 
 REPO_URL="https://github.com/p-hzamora/noesis"
+UV_INSTALLER_URL="https://astral.sh/uv/install.sh"
 NOESIS_REF="${NOESIS_REF:-main}"
 NOESIS_HOME="${NOESIS_HOME:-$HOME/.local/share/noesis}"
-NOESIS_BIN_DIR="${NOESIS_BIN_DIR:-$HOME/.local/bin}"
+PRIVATE_UV_DIR="$NOESIS_HOME/uv"
+skill_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/noesis"
 
 say() { printf 'noesis-install: %s\n' "$*"; }
 die() { printf 'noesis-install: error: %s\n' "$*" >&2; exit 1; }
@@ -39,77 +44,73 @@ case "$NOESIS_SOURCE" in
     *) [ -f "$NOESIS_SOURCE/pyproject.toml" ] || die "no pyproject.toml in $NOESIS_SOURCE"
        spec="$NOESIS_SOURCE" ;;
 esac
+if [ -n "${NOESIS_EXTRAS:-}" ]; then
+    case "$spec" in
+        git+*) spec="noesis[$NOESIS_EXTRAS] @ $spec" ;;
+        *) spec="noesis[$NOESIS_EXTRAS] @ file://$(CDPATH='' cd -- "$spec" && pwd)" ;;
+    esac
+fi
 
-find_python() {
-    for candidate in python3.14 python3 python; do
-        if has "$candidate" && "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 14))' 2>/dev/null; then
-            command -v "$candidate"
-            return 0
-        fi
-    done
-    return 1
+# The uv to use: the one on PATH, else the private copy, else nothing.
+find_uv() {
+    if has uv; then
+        command -v uv
+    elif [ -x "$PRIVATE_UV_DIR/uv" ]; then
+        echo "$PRIVATE_UV_DIR/uv"
+    else
+        return 1
+    fi
 }
 
-pick_installer() {
-    if [ -n "${NOESIS_INSTALLER:-}" ]; then
-        echo "$NOESIS_INSTALLER"
-    elif has uv; then
-        echo uv
-    elif has pipx && find_python >/dev/null; then
-        echo pipx
+bootstrap_uv() {
+    say "uv is not on your PATH; downloading a private copy into $PRIVATE_UV_DIR"
+    say "(from $UV_INSTALLER_URL; your PATH and shell profile are not changed)"
+    if has curl; then
+        curl -LsSf "$UV_INSTALLER_URL" | env UV_UNMANAGED_INSTALL="$PRIVATE_UV_DIR" sh
+    elif has wget; then
+        wget -qO- "$UV_INSTALLER_URL" | env UV_UNMANAGED_INSTALL="$PRIVATE_UV_DIR" sh
     else
-        echo venv
+        die "curl or wget is needed to download uv; or install uv yourself: https://docs.astral.sh/uv/"
     fi
+    [ -x "$PRIVATE_UV_DIR/uv" ] || die "uv was not installed into $PRIVATE_UV_DIR"
 }
 
 uninstall() {
-    removed=0
-    if has uv && uv tool list 2>/dev/null | grep -q '^noesis '; then
-        uv tool uninstall noesis && removed=1
+    uv=$(find_uv) || { say "noesis is not installed (no uv found)"; return 0; }
+    bin_dir=$("$uv" tool dir --bin)
+    if [ -x "$bin_dir/noesis" ] && [ ! -L "$skill_dir" ]; then
+        "$bin_dir/noesis" skills uninstall
     fi
-    if has pipx && pipx list --short 2>/dev/null | grep -q '^noesis '; then
-        pipx uninstall noesis && removed=1
+    if "$uv" tool list 2>/dev/null | grep -q '^noesis '; then
+        "$uv" tool uninstall noesis
+        say "noesis removed (config in ~/.config/noesis and your records are kept)"
+    else
+        say "noesis is not installed"
     fi
-    if [ -d "$NOESIS_HOME/venv" ]; then
-        rm -rf "$NOESIS_HOME/venv"
-        [ -L "$NOESIS_BIN_DIR/noesis" ] && rm -f "$NOESIS_BIN_DIR/noesis"
-        removed=1
+    if [ -d "$PRIVATE_UV_DIR" ]; then
+        rm -rf "$PRIVATE_UV_DIR"
+        say "private uv removed from $PRIVATE_UV_DIR"
+        rmdir "$(dirname "$PRIVATE_UV_DIR")" 2>/dev/null || true
     fi
-    [ "$removed" = 1 ] && say "noesis removed (config in ~/.config/noesis and your records are kept)" \
-        || say "noesis is not installed"
 }
 
 install() {
     has git || case "$spec" in git+*) die "git is required to install from $NOESIS_SOURCE" ;; esac
-    installer=$(pick_installer)
-    say "installing $spec with $installer"
-    case "$installer" in
-        uv)
-            # uv downloads Python 3.14 itself when the system has none.
-            uv tool install --force --python '>=3.14' "$spec"
-            ;;
-        pipx)
-            python=$(find_python) || die "pipx needs Python 3.14+; install it or use uv"
-            pipx install --force --python "$python" "$spec"
-            ;;
-        venv)
-            python=$(find_python) || die "Python 3.14+ not found. Install it, or install uv: https://docs.astral.sh/uv/"
-            mkdir -p "$NOESIS_HOME" "$NOESIS_BIN_DIR"
-            rm -rf "$NOESIS_HOME/venv"
-            "$python" -m venv "$NOESIS_HOME/venv"
-            "$NOESIS_HOME/venv/bin/python" -m pip install --quiet --upgrade pip
-            "$NOESIS_HOME/venv/bin/python" -m pip install --quiet "$spec"
-            ln -sf "$NOESIS_HOME/venv/bin/noesis" "$NOESIS_BIN_DIR/noesis"
-            ;;
-        *) die "unknown installer '$installer' (use uv, pipx or venv)" ;;
-    esac
+    say "noesis is installed with uv, which also provides Python 3.14 if needed"
+    uv=$(find_uv) || { bootstrap_uv; uv="$PRIVATE_UV_DIR/uv"; }
+    say "installing $spec with $uv"
+    "$uv" tool install --force --python 3.14 "$spec"
 
-    if [ "$installer" = venv ]; then
-        say "installed $("$NOESIS_BIN_DIR/noesis" --version)"
+    bin_dir=$("$uv" tool dir --bin)
+    say "installed $("$bin_dir/noesis" --version)"
+    if [ -L "$skill_dir" ]; then
+        "$bin_dir/noesis" skills status # installed by `npx skills add`: report, do not overwrite
+    else
+        "$bin_dir/noesis" skills install
     fi
     if ! has noesis; then
-        say "installed, but 'noesis' is not on your PATH. Add this to your shell profile:"
-        say "  export PATH=\"\$HOME/.local/bin:\$PATH\"   (or the bin dir your installer printed)"
+        say "'noesis' is not on your PATH. Add this to your shell profile:"
+        say "  export PATH=\"$bin_dir:\$PATH\""
     fi
     say "next: noesis config init && noesis doctor"
 }
@@ -117,6 +118,6 @@ install() {
 case "${1:-}" in
     --uninstall) uninstall ;;
     "") install ;;
-    -h | --help) sed -n '2,16p' "$0" 2>/dev/null || say "see $REPO_URL" ;;
+    -h | --help) sed -n '2,18p' "$0" 2>/dev/null || say "see $REPO_URL" ;;
     *) die "unknown option '$1' (use --uninstall or --help)" ;;
 esac

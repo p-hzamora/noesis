@@ -130,7 +130,7 @@ def test_serve_without_the_optional_dependency_names_the_setup(
     code, envelope = run_json(capsys, ["index", "embedder", "serve"])
 
     assert code == 1
-    assert "noesis[semantic]" in json.dumps(envelope)
+    assert "NOESIS_EXTRAS=semantic" in json.dumps(envelope)
 
 
 def test_serve_without_a_prepared_model_names_prepare(

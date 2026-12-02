@@ -53,4 +53,4 @@ def _short(sha: str | None) -> str | None:
 def _next_steps(verdict: UpdateVerdictEnum, checkout: Path | None) -> tuple[str, ...]:
     if checkout is None or verdict not in (UpdateVerdictEnum.BEHIND, UpdateVerdictEnum.DIVERGED):
         return ()
-    return (f"git -C {checkout} pull", f"uv tool install --reinstall {checkout}")
+    return (f"git -C {checkout} pull", f"{checkout}/install.sh")

@@ -54,7 +54,7 @@ def test_behind_exits_zero_and_lists_the_next_steps(
     assert result["checkout"] == str(world.checkout.resolve())
     assert result["next_steps"] == [
         f"git -C {world.checkout.resolve()} pull",
-        f"uv tool install --reinstall {world.checkout.resolve()}",
+        f"{world.checkout.resolve()}/install.sh",
     ]
 
 
@@ -64,7 +64,7 @@ def test_behind_text_shows_the_steps(world: GitWorld, capsys: pytest.CaptureFixt
     assert run(["update", "check"]) == 0
 
     out: str = capsys.readouterr().out
-    assert out.startswith("behind") and "uv tool install --reinstall" in out
+    assert out.startswith("behind") and "/install.sh" in out
 
 
 @pytest.mark.parametrize("scenario", ["ahead", "diverged"])
@@ -141,7 +141,7 @@ def test_doctor_json_marks_the_update_check_as_a_warning_and_keeps_ok(
     update = next(check for check in checks if check["name"] == "update")
     assert update["ok"] is True and update["warning"] is True
     assert result["ok"] is all(check["ok"] for check in checks if check["name"] != "update")
-    assert "uv tool install --reinstall" in str(update["next_step"])
+    assert "/install.sh" in str(update["next_step"])
 
 
 def test_doctor_up_to_date_is_a_plain_ok(

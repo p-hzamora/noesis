@@ -31,7 +31,9 @@ def env_example_text() -> str:
             return candidate.read_text(encoding="utf-8")
     raise ConfigTemplateMissingError(
         "The configuration template `.env.example` is missing from this installation.",
-        next_steps=["Reinstall noesis (`uv tool install --force <repo>`)."],
+        next_steps=[
+            "Reinstall noesis (`curl -LsSf https://raw.githubusercontent.com/p-hzamora/noesis/main/install.sh | sh`)."
+        ],
     )
 
 

@@ -150,7 +150,7 @@ async def test_no_update_check_without_a_handler_or_a_package_dir() -> None:
 async def test_the_update_check_never_fails_the_report(
     verdict: UpdateVerdictEnum, warning: bool
 ) -> None:
-    updates = _Updates(verdict, next_steps=("git -C /c pull", "uv tool install --reinstall /c"))
+    updates = _Updates(verdict, next_steps=("git -C /c pull", "/c/install.sh"))
 
     report = await RunDiagnosticsHandler(probe=_healthy(), updates=updates).handle(
         _query(update_package_dir=Path("/c/src/noesis"))
@@ -162,7 +162,7 @@ async def test_the_update_check_never_fails_the_report(
     assert check.warning is warning
     assert check.detail == f"reason {verdict}"
     assert updates.queries == [CheckForUpdateQuery(package_dir=Path("/c/src/noesis"))]
-    assert check.next_step == "git -C /c pull; uv tool install --reinstall /c"
+    assert check.next_step == "git -C /c pull; /c/install.sh"
 
 
 async def test_ordinary_checks_are_not_warnings() -> None:
