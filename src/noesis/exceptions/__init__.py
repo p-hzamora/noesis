@@ -37,6 +37,8 @@ from .integration_errors import (
     GraphStoreQueryFailedError,
     GraphStoreUnavailableError,
     SkillGuideNotFoundError,
+    SkillPathIsLinkError,
+    SkillWriteFailedError,
 )
 from .interface_errors import (
     BlankSessionIdError,
@@ -181,6 +183,8 @@ __all__ = [
     "SelfParentSessionError",
     "SessionIdentityMissingError",
     "SkillGuideNotFoundError",
+    "SkillPathIsLinkError",
+    "SkillWriteFailedError",
     "VaultNotConfiguredError",
     "BlockingFindingsError",
     "FileNotImportableError",

@@ -52,6 +52,18 @@ class GraphStoreConstraintViolatedError(InfrastructureException):
     __error_code__ = "INTEGRATION_106_GRAPH_STORE_CONSTRAINT_VIOLATED"
 
 
+class SkillPathIsLinkError(InfrastructureException):
+    """The skill folder or its `SKILL.md` is a symbolic link, so writing would change its target."""
+
+    __error_code__ = "INTEGRATION_108_SKILL_PATH_IS_LINK"
+
+
+class SkillWriteFailedError(InfrastructureException):
+    """The skill stub could not be written or removed (permissions, disk)."""
+
+    __error_code__ = "INTEGRATION_109_SKILL_WRITE_FAILED"
+
+
 class GraphStoreQueryFailedError(InfrastructureException):
     """Neo4j rejected a statement for a reason that is a defect, not an outage (bad Cypher, wrong type)."""
 
