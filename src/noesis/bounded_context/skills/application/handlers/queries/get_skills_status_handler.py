@@ -39,8 +39,9 @@ class GetSkillsStatusHandler(IHandler[GetSkillsStatusQuery, tuple[SkillStatusDto
                     f"npx skills add p-hzamora/noesis --skill {name} -g",
                 )
             elif status == "outdated":
+                # `add` from GitHub, not `update`: `update` skips a skill added from a local path.
                 next_steps = (
-                    (f"npx skills update {name} -g -y",)
+                    (f"npx skills add p-hzamora/noesis --skill {name} -g -y",)
                     if installed.linked
                     else ("noesis skills install",)
                 )

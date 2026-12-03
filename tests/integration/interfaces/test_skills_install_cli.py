@@ -148,6 +148,6 @@ def test_status_follows_a_linked_skill_and_points_at_npx(
     assert (linked["status"], linked["linked"], linked["next_steps"]) == (
         "outdated",
         True,
-        ["npx skills update noesis -g -y"],
+        ["npx skills add p-hzamora/noesis --skill noesis -g -y"],
     )
     assert (real / "SKILL.md").read_text(encoding="utf-8") == "old stub\n"
