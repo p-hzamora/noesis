@@ -189,6 +189,14 @@ containers = ["noesis.bounded_context.interop"]
 layers = ["infrastructure", "application", "domain"]
 
 [[tool.importlinter.contracts]]
+name = "Skills layers point inward"
+type = "layers"
+layers = [
+    "noesis.bounded_context.skills.infrastructure",
+    "noesis.bounded_context.skills.application",
+]
+
+[[tool.importlinter.contracts]]
 name = "Bounded contexts are independent (they share only the kernel's contracts)"
 type = "independence"
 modules = [
@@ -196,6 +204,7 @@ modules = [
     "noesis.bounded_context.knowledge",
     "noesis.bounded_context.retrieval",
     "noesis.bounded_context.interop",
+    "noesis.bounded_context.skills",
 ]
 
 [[tool.importlinter.contracts]]
@@ -211,6 +220,7 @@ source_modules = [
     "noesis.diagnostics.application",
     "noesis.bounded_context.interop.domain",
     "noesis.bounded_context.interop.application",
+    "noesis.bounded_context.skills.application",
 ]
 forbidden_modules = ["yaml", "subprocess", "shutil", "tempfile", "noesis.shared_kernel.infrastructure"]
 
