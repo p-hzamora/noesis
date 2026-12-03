@@ -84,7 +84,8 @@ noesis skills status        # current | outdated | missing, and the command that
 ```
 
 `skills status` is read-only and follows a link made by `npx skills add`; for an outdated linked
-skill it suggests `npx skills update noesis -g -y`, otherwise `noesis skills install`.
+skill it suggests `npx skills add p-hzamora/noesis --skill noesis -g -y` (`npx skills update` skips a
+skill that was added from a local path), otherwise `noesis skills install`.
 `noesis skills install|uninstall [--dir PATH]` are safe to re-run and report `created`, `updated`,
 `unchanged`, `removed` or `absent`. They refuse a skill folder that is a symbolic link, so they
 never overwrite an npx install; `install.sh` leaves such a folder alone.
