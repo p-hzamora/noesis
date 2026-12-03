@@ -112,7 +112,13 @@ install() {
         say "'noesis' is not on your PATH. Add this to your shell profile:"
         say "  export PATH=\"$bin_dir:\$PATH\""
     fi
-    say "next: noesis config init && noesis doctor"
+    say "next steps (full guide: docs/install.md, \"First run\"):"
+    say "  1. start Neo4j: NOESIS_NEO4J_PASSWORD=<password> docker compose up -d  (from a checkout)"
+    say "  2. noesis config init [--vault-dir <notes folder>]  and add NOESIS_NEO4J_PASSWORD to ~/.config/noesis/.env"
+    say "  3. noesis store init && noesis doctor"
+    say "  4. optional: noesis import run --verbose   (then --yes)"
+    say "  5. optional semantic search: reinstall with NOESIS_EXTRAS=semantic, then noesis index model prepare"
+    say "     and run 'noesis index embedder serve' as a background service (docs/commands/index.md)"
 }
 
 case "${1:-}" in

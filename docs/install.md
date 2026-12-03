@@ -57,13 +57,67 @@ Your config (`~/.config/noesis/`) and your records are kept.
 For development, `make install` does an editable `uv tool install` of your checkout, so
 source edits apply at once.
 
-### Configure and check
+### First run
 
-```bash
-noesis config init                       # writes ~/.config/noesis/.env
-noesis store init                        # prepare the configured Neo4j store for capture
-noesis doctor                            # check the store, curator CLI and hook registration
-```
+`install.sh` installs only the command and the skill (plus uv and Python if needed). It does not
+install Docker or Neo4j, set a password, create your config, import notes or download the
+embedding model. Do these once, in order. Steps 1 to 4 give you a working store; step 5 is
+optional.
+
+1. **Start Neo4j.** Needs [Docker](https://docs.docker.com/engine/install/) with Compose. From a
+   checkout of this repository (`compose.yaml` is at its root):
+
+   ```bash
+   export NOESIS_NEO4J_PASSWORD='<8 or more characters>'
+   docker compose up -d
+   ```
+
+   Details, backups and password changes: [Running the knowledge store](workflows/store.md).
+
+2. **Create your config** and put the same password in it (user-side file, never inside a
+   repository):
+
+   ```bash
+   noesis config init --vault-dir ~/path/to/your/notes   # writes ~/.config/noesis/.env
+   # then add NOESIS_NEO4J_PASSWORD=<the password> to that file
+   ```
+
+   `--vault-dir` is only needed to import a folder of Markdown notes (step 4).
+
+3. **Initialise and check the store:**
+
+   ```bash
+   noesis store init       # schema steps and the default space; safe to repeat
+   noesis doctor           # every check except `update` should be ok
+   ```
+
+4. **Import your notes** (optional). Preview first, then apply; reruns are safe:
+
+   ```bash
+   noesis import run --verbose     # writes nothing
+   noesis import run --yes
+   ```
+
+   See [import](commands/import.md). Imported records start as `proposed`.
+
+5. **Semantic search** (optional; plain text search works without it). It needs the `semantic`
+   extra, the model and a resident embedder process that stays running:
+
+   ```bash
+   curl -LsSf https://raw.githubusercontent.com/p-hzamora/noesis/main/install.sh | NOESIS_EXTRAS=semantic sh
+   noesis index model prepare      # one download, about 133 MB
+   ```
+
+   Then run the embedder as a background service so it survives closing the terminal and
+   reboots: [Run the embedder in the background](commands/index.md#run-the-embedder-in-the-background).
+   When it is running:
+
+   ```bash
+   noesis index rebuild --yes      # embeds every record once
+   noesis index status             # semantic.runtime should be "running"
+   ```
+
+   Without a running embedder, `index rebuild` fails with `RETRIEVAL_101_SEMANTIC_INDEX_UNAVAILABLE`.
 
 ## 2. The agent skill
 

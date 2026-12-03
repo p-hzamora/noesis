@@ -36,6 +36,42 @@ noesis index embedder serve                  # foreground; supervise it yourself
 noesis index rebuild --yes                   # embeds every Knowledge head, Experience and catalog entry
 ```
 
+## Run the embedder in the background
+
+`index embedder serve` runs in the foreground and nothing starts it for you. Stopping it makes
+`index rebuild` and `index sync` fail with `RETRIEVAL_101_SEMANTIC_INDEX_UNAVAILABLE`, and `search`
+falls back to lexical+graph. To keep it running without a terminal, register it with your login
+manager. Find the command path first with `command -v noesis`.
+
+**Linux (systemd user service).** Save as `~/.config/systemd/user/noesis-embedder.service`
+(replace the path in `ExecStart` with yours):
+
+```ini
+[Unit]
+Description=noesis resident embedder
+
+[Service]
+ExecStart=/home/<you>/.local/bin/noesis index embedder serve
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+```
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now noesis-embedder.service
+systemctl --user status noesis-embedder.service      # logs: journalctl --user -u noesis-embedder
+noesis index status                                  # semantic.runtime: running
+```
+
+**macOS.** A LaunchAgent `com.noesis.embedder` that runs `noesis index embedder serve` with
+`RunAtLoad` and `KeepAlive`, loaded with `launchctl bootstrap gui/$(id -u) <plist>`.
+
+After a noesis upgrade, restart it (`systemctl --user restart noesis-embedder.service`) so it
+loads the new code. The model, extra and `store init` steps above come first.
+
 - **Catalog entries.** Each catalog entry's head revision (name, purpose and capabilities) is
   embedded like a record, through the same change feed (`catalog register`, `revise` and `catalog
   sync` reach it with the next `index sync`). `search` uses these vectors to find resources by
@@ -53,7 +89,7 @@ noesis index rebuild --yes                   # embeds every Knowledge head, Expe
 - **Runtime.** `resident` mode uses the process started by `index embedder serve`: it loads the
   model once and answers on a private Unix socket under `$XDG_RUNTIME_DIR/noesis/` (mode 0700/0600;
   when that path would exceed the Unix socket length limit, `/tmp/noesis-<uid>/` instead; `serve`
-  checks the socket before loading the model; no network listener, no store access, no text logging). Nothing ever starts it automatically.
+  checks the socket before loading the model; no network listener, no store access, no text logging). Nothing ever starts it automatically; [run it as a service](#run-the-embedder-in-the-background).
   When it is not running, search silently continues lexical+graph (`semantic.state: unavailable`)
   and `--require-semantic` fails with `RETRIEVAL_101`. `per-call` mode loads the model inside the
   invoking process only for `search --semantic` (or `--require-semantic`) and for `index

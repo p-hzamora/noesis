@@ -319,7 +319,8 @@ Install the extra with `install.sh` and `NOESIS_EXTRAS=semantic`, never as the b
 The embedder is meant to run as a user service started at login, so capture's detached `index sync`
 and `search` always find it (macOS: a LaunchAgent `com.noesis.embedder` running
 `noesis index embedder serve` with `RunAtLoad` and `KeepAlive`, loaded with
-`launchctl bootstrap gui/$(id -u) <plist>`). Check it with `index status`: `semantic.runtime`
+`launchctl bootstrap gui/$(id -u) <plist>`; Linux: a systemd user unit `noesis-embedder.service`, see
+`docs/commands/index.md`, "Run the embedder in the background"). Check it with `index status`: `semantic.runtime`
 `running` means it answers. When it is `not_running`, tell the user to start or reload the service;
 do not run `serve` yourself.
 
