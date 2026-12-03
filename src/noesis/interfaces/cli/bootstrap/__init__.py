@@ -55,6 +55,7 @@ from .knowledge_handlers_builder import (
     with_knowledge,
 )
 from .remember_handlers_builder import build_remember, with_remember
+from .skills_handlers_builder import SkillsHandlers, build_skills
 
 __all__ = [
     "AgentHooksHandlers",
@@ -62,6 +63,7 @@ __all__ = [
     "ConsolidationHandlers",
     "CurationHandlers",
     "KnowledgeHandlers",
+    "SkillsHandlers",
     "VaultImportHandlers",
     "CAPTURE_FOLDER",
     "CURATION_FOLDER",
@@ -80,6 +82,7 @@ __all__ = [
     "build_knowledge",
     "build_parked_listing",
     "build_remember",
+    "build_skills",
     "build_update_check",
     "curate_brief_argv",
     "curation_system_prompt",
