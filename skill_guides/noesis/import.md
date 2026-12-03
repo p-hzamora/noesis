@@ -47,9 +47,11 @@ Codes: `IMPORT_101_VAULT_READ_FAILED` (vault folder missing or a note unreadable
 `metadata.blocked_reasons`, `metadata.paths`; nothing written), `IMPORT_203_FILE_NOT_IMPORTABLE`.
 
 Next steps: a preview ends with the exact apply command; an apply with `changed_in_vault` notes lists
-`noesis import run --yes --update`; with blocked notes, `noesis import run --verbose`. Accepting the
-migrated records in bulk (`noesis review accept --tag origin:migrated --all --yes`) exists only once
-the review commands (C4) are built; until then the records stay `proposed`.
+`noesis import run --yes --update`; with blocked notes, `noesis import run --verbose`. Migrated records stay
+`proposed` until the user accepts them. When the user asks, preview the bulk accept with
+`noesis review accept --tag origin:migrated --all --json` (writes nothing) and report the counts. Only
+the user applies it, by running `noesis review accept --tag origin:migrated --all --yes` in their own
+terminal; never add `--yes` yourself (`noesis skills get noesis review`).
 
 ## Imported vault links
 
