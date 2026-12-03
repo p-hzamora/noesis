@@ -12,6 +12,11 @@ class ISkillResourceReader(abc.ABC):
         ...
 
     @abc.abstractmethod
+    def read_topics(self, guide: str) -> dict[str, str]:
+        """A guide's topics: raw Markdown (frontmatter included) by topic name; empty if none."""
+        ...
+
+    @abc.abstractmethod
     def read_stubs(self) -> dict[str, str]:
         """The skill stubs: `SKILL.md` content by skill name."""
         ...

@@ -3,18 +3,39 @@
 from .i_renderable_response import IRenderableResponse
 
 
+class SkillGuideTopicResponse(IRenderableResponse):
+    """One topic of a guide, loaded only when its condition applies.
+
+    Attributes:
+        name: Topic name (what `skills get <guide> <topic>` takes).
+        title: What the topic covers.
+        load_when: When an agent should load it.
+    """
+
+    name: str
+    title: str
+    load_when: str
+
+    def render(self) -> str:
+        return f"{self.name}  {self.load_when}"
+
+
 class SkillGuideResponse(IRenderableResponse):
-    """`noesis skills get`: one packaged guide (also an entry of the listing).
+    """`noesis skills get`: one packaged guide or topic (also an entry of the listing).
 
     Attributes:
         name: Guide name (what `skills get` takes).
-        title: First heading of the guide.
-        content: Full Markdown (empty in listings).
+        title: First heading of the guide, or the served topic's title.
+        content: Kernel Markdown with its Topics table, or the topic's body (empty in listings).
+        topic: The topic served; `null` for the kernel and in listings.
+        topics: Every topic of the guide, sorted by name.
     """
 
     name: str
     title: str
     content: str = ""
+    topic: str | None = None
+    topics: tuple[SkillGuideTopicResponse, ...] = ()
 
     def render(self) -> str:
         return self.content
@@ -30,7 +51,11 @@ class SkillGuideListResponse(IRenderableResponse):
     guides: tuple[SkillGuideResponse, ...]
 
     def render(self) -> str:
-        return "\n".join(f"{guide.name}  {guide.title}" for guide in self.guides)
+        lines: list[str] = []
+        for guide in self.guides:
+            lines.append(f"{guide.name}  {guide.title}")
+            lines += [f"  topic: {topic.render()}" for topic in guide.topics]
+        return "\n".join(lines)
 
 
 class SkillInstallResponse(IRenderableResponse):

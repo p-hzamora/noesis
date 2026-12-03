@@ -1,6 +1,6 @@
 """Errors raised while integrating noesis with an agent."""
 
-from .base import InfrastructureException, InterfaceException
+from .base import DomainException, InfrastructureException, InterfaceException
 
 
 class AgentSettingsInvalidError(InfrastructureException):
@@ -13,6 +13,12 @@ class SkillGuideNotFoundError(InterfaceException):
     """No packaged skill guide has the requested name."""
 
     __error_code__ = "INTEGRATION_001_SKILL_GUIDE_NOT_FOUND"
+
+
+class SkillGuideTopicInvalidError(DomainException):
+    """A packaged guide topic lacks the `title` and `load_when` frontmatter it must start with."""
+
+    __error_code__ = "INTEGRATION_002_SKILL_GUIDE_TOPIC_INVALID"
 
 
 # INTEGRATION_102 was the Obsidian MCP failure. The backends were removed (C2, D-018); the code

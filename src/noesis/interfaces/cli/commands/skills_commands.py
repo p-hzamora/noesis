@@ -40,7 +40,10 @@ SkillsDirOption = Annotated[
 ]
 
 skills_app: typer.Typer = typer.Typer(
-    help="Agent skill: install the stub, and serve the guide it loads (`noesis skills get noesis`).",
+    help=(
+        "Agent skill: install the stub, and serve the guide it loads (`noesis skills get noesis`) "
+        "and its topics on demand (`noesis skills get noesis <topic>`)."
+    ),
     no_args_is_help=True,
 )
 
@@ -53,7 +56,7 @@ def _install_response(results: tuple[SkillInstallDto, ...]) -> SkillInstallListR
 
 @skills_app.command("list")
 def list_guides(as_json: JsonOption = False) -> None:
-    """List the guides this noesis version ships."""
+    """List the guides this noesis version ships, with their topics."""
     guides: tuple[SkillGuideDto, ...] = asyncio.run(
         build_skills().list_guides.handle(ListSkillGuidesQuery())
     )
@@ -67,11 +70,15 @@ def list_guides(as_json: JsonOption = False) -> None:
 @skills_app.command("get")
 def get_guide(
     name: Annotated[str, typer.Argument(help="Guide name, e.g. `noesis`.")],
+    topic: Annotated[
+        str | None,
+        typer.Argument(help="Topic to load, from the guide's Topics table; omit for the guide."),
+    ] = None,
     as_json: JsonOption = False,
 ) -> None:
-    """Print a guide (what an agent reads before using noesis)."""
+    """Print a guide (what an agent reads before using noesis), or one of its topics."""
     guide: SkillGuideDto = asyncio.run(
-        build_skills().get_guide.handle(GetSkillGuideQuery(name=name))
+        build_skills().get_guide.handle(GetSkillGuideQuery(name=name, topic=topic))
     )
     output.emit(SkillGuideResponse.model_validate(guide))
 

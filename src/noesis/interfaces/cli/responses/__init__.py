@@ -128,6 +128,7 @@ from .search_response import (
 from .skill_guide_response import (
     SkillGuideListResponse,
     SkillGuideResponse,
+    SkillGuideTopicResponse,
     SkillInstallListResponse,
     SkillInstallResponse,
     SkillStatusListResponse,
@@ -234,6 +235,7 @@ __all__ = [
     "StoreSpaceResponse",
     "SkillGuideListResponse",
     "SkillGuideResponse",
+    "SkillGuideTopicResponse",
     "SkillInstallListResponse",
     "SkillInstallResponse",
     "SkillStatusListResponse",
