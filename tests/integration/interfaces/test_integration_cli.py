@@ -185,8 +185,13 @@ def test_the_cli_delivers_question_guidance_before_the_command_reference(
 
 
 def test_every_command_in_the_guide_exists(capsys: pytest.CaptureFixture[str]) -> None:
-    run(["skills", "get", "noesis"])
-    guide: str = capsys.readouterr().out
+    run(["skills", "get", "noesis", "--json"])
+    kernel = json.loads(capsys.readouterr().out)["result"]
+    pages: list[str] = [kernel["content"]]
+    for topic in kernel["topics"]:
+        run(["skills", "get", "noesis", topic["name"]])
+        pages.append(capsys.readouterr().out)
+    guide: str = "\n".join(pages)
     commands: set[tuple[str, str]] = set()
     in_code: bool = False
     for line in guide.splitlines():
