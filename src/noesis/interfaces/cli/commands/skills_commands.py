@@ -42,7 +42,8 @@ SkillsDirOption = Annotated[
 skills_app: typer.Typer = typer.Typer(
     help=(
         "Agent skill: install the stub, and serve the guide it loads (`noesis skills get noesis`) "
-        "and its references on demand (`noesis skills get noesis <reference>`)."
+        "and its references on demand "
+        "(`noesis skills get noesis --reference references/<name>.md`)."
     ),
     no_args_is_help=True,
 )
@@ -72,13 +73,22 @@ def get_guide(
     name: Annotated[str, typer.Argument(help="Guide name, e.g. `noesis`.")],
     reference: Annotated[
         str | None,
-        typer.Argument(
-            help="Reference to load, from the guide's References table; omit for the guide."
+        typer.Option(
+            "--reference",
+            help=(
+                "Reference to load, as the guide's References table shows it "
+                "(`references/<name>.md`) or bare (`<name>`); omit for the guide."
+            ),
         ),
     ] = None,
     as_json: JsonOption = False,
 ) -> None:
     """Print a guide (what an agent reads before using noesis), or one of its references."""
+    if reference is not None and not reference.strip():
+        raise typer.BadParameter(
+            "Give a non-empty reference, e.g. `references/capture.md`, or leave it out.",
+            param_hint="--reference",
+        )
     guide: SkillGuideDto = asyncio.run(
         build_skills().get_guide.handle(GetSkillGuideQuery(name=name, reference=reference))
     )

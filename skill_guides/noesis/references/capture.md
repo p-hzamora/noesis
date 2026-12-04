@@ -40,12 +40,12 @@ capture command is that stored id; passing it back as `--session` is stable.
   new ids (their old state stays where it is).
 
 Linked worktrees of a repository count as one repository.
-Details: `noesis skills get noesis worktrees`.
+Details: `noesis skills get noesis --reference references/worktrees.md`.
 
 ## After capture is on
 
 Once on, nothing else is needed. After each `git commit` and at the end of each turn, the
 Claude Code hooks hand finished work to the curator in the background. A change counts
 when the pending commits together reach the size thresholds (`config show`, run with the
-same env file; `noesis skills get noesis setup`). If `capture runs` shows `handed_over` without a result yet, the curator is
+same env file; `noesis skills get noesis --reference references/setup.md`). If `capture runs` shows `handed_over` without a result yet, the curator is
 still running.

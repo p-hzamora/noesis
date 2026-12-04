@@ -9,7 +9,7 @@ from noesis.shared_kernel.application.handlers import IHandler
 from noesis.shared_kernel.domain import JsonValue
 from noesis.utils import FrozenObject
 
-from .guide_title import guide_references, guide_title
+from .guide_title import guide_references, guide_title, reference_name, reference_path
 
 
 class GetSkillGuideQuery(FrozenObject):
@@ -17,7 +17,8 @@ class GetSkillGuideQuery(FrozenObject):
 
     Attributes:
         name: Guide name, e.g. `noesis`.
-        reference: Reference name; `None` serves the kernel.
+        reference: `references/<name>.md` (as the References table shows it) or a bare `<name>`;
+            `None` serves the kernel.
     """
 
     name: str
@@ -53,20 +54,21 @@ class GetSkillGuideHandler(IHandler[GetSkillGuideQuery, SkillGuideDto]):
                 content=kernel,
                 references=references,
             )
-        if action.reference not in raw:
+        name: str = reference_name(action.reference)
+        if name not in raw:
             raise SkillGuideNotFoundError(
-                f"Guide {action.name!r} has no reference named {action.reference!r}.",
-                {"available": _names(raw)},
+                f"Guide {action.name!r} has no reference {action.reference!r}.",
+                {"available": _names(reference_path(stem) for stem in raw)},
                 next_steps=[
                     f"Run `noesis skills get {action.name}` and read its References table."
                 ],
             )
-        content: str = raw[action.reference]
+        content: str = raw[name]
         return SkillGuideDto(
             name=action.name,
             title=guide_title(content),
             content=content,
-            reference=action.reference,
+            reference=reference_path(name),
             references=references,
         )
 

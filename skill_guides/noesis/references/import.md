@@ -46,7 +46,7 @@ Next steps: a preview ends with the exact apply command; an apply with `changed_
 `proposed` until the user accepts them. When the user asks, preview the bulk accept with
 `noesis review accept --tag origin:migrated --all --json` (writes nothing) and report the counts. Only
 the user applies it, by running `noesis review accept --tag origin:migrated --all --yes` in their own
-terminal; never add `--yes` yourself (`noesis skills get noesis review`).
+terminal; never add `--yes` yourself (`noesis skills get noesis --reference references/review.md`).
 
 ## Imported vault links
 

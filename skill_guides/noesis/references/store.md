@@ -11,7 +11,7 @@ noesis record get <ID> [--revision <N>] --json
 ```
 
 - `--idempotency-key` is required on every `record revise` (a missing one is
-  exit 2 and nothing is touched) and optional on `remember` (Remember something on purpose, in `noesis skills get noesis`). Make it deterministic from the work (for example
+  exit 2 and nothing is touched) and optional on `remember` (`noesis skills get noesis --reference references/remember.md`). Make it deterministic from the work (for example
   `<session id>-<commit sha>-<slug>`), not random: a retry must repeat it. The same key and request
   returns the first record (`result.replayed: true`) without writing; the same key with another
   request fails with `KNOWLEDGE_203_IDEMPOTENCY_KEY_REUSED` (pick a new key only if you really

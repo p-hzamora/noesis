@@ -13,12 +13,12 @@ installed noesis version. Use `noesis <command> --help` for anything not covered
   `--session` or `--parent`, a missing `--session`, `--parent` equal to the session, running
   outside a git repository).
 - Never guess commands or flags. If something is not in this guide, run `--help`.
-- To record something yourself, use `remember` (`noesis skills get noesis remember`) or `curate apply`
-  (`noesis skills get noesis curate`); records start `proposed` and a person decides later. Never edit the store by other means.
+- To record something yourself, use `remember` (`noesis skills get noesis --reference references/remember.md`) or `curate apply`
+  (`noesis skills get noesis --reference references/curate.md`); records start `proposed` and a person decides later. Never edit the store by other means.
 - Costly or settings-changing commands (`curate brief`, `curate apply`, `integrate … --yes`)
   only when the user asked for them. `--dry-run` on both shows the result without writing.
 - To read what is already known before a task, use `noesis search` (add `--briefing digest` or
-  `synthesis` for a briefing; `noesis skills get noesis search`).
+  `synthesis` for a briefing; `noesis skills get noesis --reference references/search.md`).
 
 ## Answer ordinary questions
 
@@ -56,7 +56,7 @@ a mixed question fails, answer from the evidence you could verify and identify t
 remains open. Ask one focused question only if the missing detail would change the answer.
 
 Answering a question is read-only. When the user explicitly asks to remember new information,
-use the remember workflow (`noesis skills get noesis remember`) with the intended project scope and a source for the new
+use the remember workflow (`noesis skills get noesis --reference references/remember.md`) with the intended project scope and a source for the new
 information (for example, `agent_session:<id>` for a reason the user supplied in this session).
 
 ## Which env file
@@ -96,7 +96,7 @@ noesis [--env-file <path>] capture off --session <SESSION_ID> --json
 The session id: in Claude Code pass `${CLAUDE_SESSION_ID}`; in Codex leave `--session` out
 (noesis reads the Codex thread id). Pass `result.session_id` back as `--session` to later
 commands. Generated or blank ids, sub-agents (`--parent`), worktrees, hooks and thresholds:
-`noesis skills get noesis capture`.
+`noesis skills get noesis --reference references/capture.md`.
 
 After `capture on`, always verify before you report success:
 
@@ -112,18 +112,18 @@ After `capture on`, always verify before you report success:
 
 ## References
 
-Load a reference only when its condition applies: `noesis skills get noesis <name>`.
+Load a reference only when its condition applies: `noesis skills get noesis --reference references/<file>.md`.
 
 | Load when | Reference |
 |---|---|
-| Capturing a session: session ids (Codex, no-id harness, generated or blank ids), sub-agents, upgrades, hooks and thresholds | `capture` |
-| Capturing in a linked git worktree, or `capture runs` shows `ambiguous_worktree` | `worktrees` |
-| Recording a lesson, decision or observation yourself with `noesis remember` | `remember` |
-| Running `noesis search`: flags, scope, hits, index state, errors, ranked resources and briefing output | `search` |
-| Gathering recorded evidence before a task, or searching for another or planned project | `briefing` |
-| Running `noesis curate`, writing your own candidates, or a curation failed and was parked | `curate` |
-| Running `noesis store`, `record` or `index` commands, or handling a store or record-write error | `store` |
-| Proposing assertions, deciding the review queue, or consolidating overlapping Knowledge | `review` |
-| Registering, listing or checking skills, agents, CLI tools or MCP servers with `noesis catalog` | `catalog` |
-| Running `noesis import` or fixing imported vault links | `import` |
-| Running `doctor`, `config`, `update`, `skills` or `integrate`, or looking up a common error code | `setup` |
+| Capturing a session: session ids (Codex, no-id harness, generated or blank ids), sub-agents, upgrades, hooks and thresholds | `references/capture.md` |
+| Capturing in a linked git worktree, or `capture runs` shows `ambiguous_worktree` | `references/worktrees.md` |
+| Recording a lesson, decision or observation yourself with `noesis remember` | `references/remember.md` |
+| Running `noesis search`: flags, scope, hits, index state, errors, ranked resources and briefing output | `references/search.md` |
+| Gathering recorded evidence before a task, or searching for another or planned project | `references/briefing.md` |
+| Running `noesis curate`, writing your own candidates, or a curation failed and was parked | `references/curate.md` |
+| Running `noesis store`, `record` or `index` commands, or handling a store or record-write error | `references/store.md` |
+| Proposing assertions, deciding the review queue, or consolidating overlapping Knowledge | `references/review.md` |
+| Registering, listing or checking skills, agents, CLI tools or MCP servers with `noesis catalog` | `references/catalog.md` |
+| Running `noesis import` or fixing imported vault links | `references/import.md` |
+| Running `doctor`, `config`, `update`, `skills` or `integrate`, or looking up a common error code | `references/setup.md` |

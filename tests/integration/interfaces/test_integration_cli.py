@@ -190,7 +190,7 @@ def test_every_command_in_the_guide_exists(capsys: pytest.CaptureFixture[str]) -
     pages: list[str] = [kernel["content"]]
     assert kernel["references"], "the guide ships no reference"
     for reference in kernel["references"]:
-        run(["skills", "get", "noesis", reference["name"]])
+        run(["skills", "get", "noesis", "--reference", reference["name"]])
         pages.append(capsys.readouterr().out)
     guide: str = "\n".join(pages)
     commands: set[tuple[str, str]] = set()
@@ -245,7 +245,11 @@ def test_the_guide_documents_session_identity_children_and_worktrees(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     pages: list[str] = []
-    for page in (["noesis"], ["noesis", "capture"], ["noesis", "worktrees"]):
+    for page in (
+        ["noesis"],
+        ["noesis", "--reference", "references/capture.md"],
+        ["noesis", "--reference", "references/worktrees.md"],
+    ):
         assert run(["skills", "get", *page]) == 0
         pages.append(capsys.readouterr().out)
     guide: str = "\n".join(pages)
