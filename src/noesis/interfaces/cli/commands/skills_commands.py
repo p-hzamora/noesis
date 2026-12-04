@@ -43,7 +43,7 @@ skills_app: typer.Typer = typer.Typer(
     help=(
         "Agent skill: install the stub, and serve the guide it loads (`noesis skills get noesis`) "
         "and its references on demand "
-        "(`noesis skills get noesis --reference references/<name>.md`)."
+        "(`noesis skills get noesis --reference <name>`)."
     ),
     no_args_is_help=True,
 )
@@ -76,8 +76,8 @@ def get_guide(
         typer.Option(
             "--reference",
             help=(
-                "Reference to load, as the guide's References table shows it "
-                "(`references/<name>.md`) or bare (`<name>`); omit for the guide."
+                "Reference to load, by the name the guide's References table shows "
+                "(e.g. `capture`); omit for the guide."
             ),
         ),
     ] = None,
@@ -86,7 +86,7 @@ def get_guide(
     """Print a guide (what an agent reads before using noesis), or one of its references."""
     if reference is not None and not reference.strip():
         raise typer.BadParameter(
-            "Give a non-empty reference, e.g. `references/capture.md`, or leave it out.",
+            "Give a non-empty reference, e.g. `capture`, or leave it out.",
             param_hint="--reference",
         )
     guide: SkillGuideDto = asyncio.run(

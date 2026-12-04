@@ -27,7 +27,7 @@ noesis catalog scan [--runtime claude-code|codex]... --json
   `--location`).
 - Names are case-sensitive: letters, digits, `.`, `_`, `-`, `:` (`<plugin>:<name>` for plugin
   artifacts), at most 128 characters. `--requires` and refs split at the first colon.
-- `register` and `revise` need `--source` (at least one) and `--idempotency-key`, like `record` (`noesis skills get noesis --reference references/store.md`).
+- `register` and `revise` need `--source` (at least one) and `--idempotency-key`, like `record` (`noesis skills get noesis --reference store`).
   `revise` changes only the options you give (`--declared-version ""` clears the version, a lone `--requires ""`
   clears the prerequisites); revising with nothing different writes nothing and returns the head.
   An empty `--purpose` or `--location` is exit 2.

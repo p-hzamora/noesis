@@ -1,4 +1,4 @@
-"""First heading of a guide or reference, a guide's reference summaries, and reference paths."""
+"""First heading of a guide or reference, a guide's reference summaries, and reference names."""
 
 from noesis.bounded_context.skills.application.dtos import SkillGuideReferenceDto
 
@@ -14,18 +14,13 @@ def guide_title(content: str) -> str:
 
 
 def guide_references(raw: dict[str, str]) -> tuple[SkillGuideReferenceDto, ...]:
-    """Path and title of each reference, sorted by name."""
+    """Name and title of each reference, sorted by name."""
     return tuple(
-        SkillGuideReferenceDto(name=reference_path(name), title=guide_title(content))
+        SkillGuideReferenceDto(name=name, title=guide_title(content))
         for name, content in sorted(raw.items())
     )
 
 
-def reference_path(name: str) -> str:
-    """The path a guide's References table shows for a reference: `references/<name>.md`."""
-    return f"{REFERENCES_PREFIX}{name}{REFERENCE_SUFFIX}"
-
-
 def reference_name(selector: str) -> str:
-    """The reference name in `references/<name>.md` or a bare `<name>`."""
+    """The reference name in a bare `<name>`, also when given as `<name>.md` or `references/<name>.md`."""
     return selector.strip().removeprefix(REFERENCES_PREFIX).removesuffix(REFERENCE_SUFFIX)

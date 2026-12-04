@@ -1,4 +1,4 @@
-"""`skills get <guide> [--reference]` over the real packaged guides, and their integrity."""
+"""`skills get <guide> [--reference <name>]` over the real packaged guides, and their integrity."""
 
 import json
 import re
@@ -16,11 +16,12 @@ KERNEL: Path = GUIDES / "noesis.md"
 REFERENCES: Path = GUIDES / "noesis" / "references"
 KERNEL_MAX_LINES: int = 140
 REFERENCES_HEADING: str = "\n## References\n"
-TABLE_ROW: re.Pattern[str] = re.compile(r"^\|.*\| `(references/[a-z0-9_-]+\.md)` \|$", re.MULTILINE)
+TABLE_ROW: re.Pattern[str] = re.compile(r"^\|.*\| `([a-z0-9_-]+)` \|$", re.MULTILINE)
 POINTER: re.Pattern[str] = re.compile(
-    r"noesis\s+skills\s+get\s+noesis\s+--reference\s+(references/[a-z0-9_-]+\.md)`"
+    r"noesis\s+skills\s+get\s+noesis\s+--reference\s+([a-z0-9_-]+)`"
 )
 ANY_GET: re.Pattern[str] = re.compile(r"noesis\s+skills\s+get\s+noesis\b(?!`)")
+PLACEHOLDER_POINTER: str = "noesis skills get noesis --reference <name>`"
 
 
 def _result(capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
@@ -30,10 +31,10 @@ def _result(capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
     return result
 
 
-def _reference_paths() -> list[str]:
-    paths: list[str] = sorted(f"references/{path.name}" for path in REFERENCES.glob("*.md"))
-    assert paths, "skill_guides/noesis/references/ ships no reference"
-    return paths
+def _reference_names() -> list[str]:
+    names: list[str] = sorted(path.stem for path in REFERENCES.glob("*.md"))
+    assert names, "skill_guides/noesis/references/ ships no reference"
+    return names
 
 
 def _kernel() -> str:
@@ -55,39 +56,46 @@ def test_the_kernel_is_served_as_written_with_its_references(
 
     assert guide["reference"] is None
     assert guide["content"] == _kernel()
-    assert [reference["name"] for reference in guide["references"]] == _reference_paths()
+    assert [reference["name"] for reference in guide["references"]] == _reference_names()
 
 
-@pytest.mark.parametrize("form", ["path", "bare"])
-def test_each_reference_is_served_by_path_or_bare_name(
-    form: str, capsys: pytest.CaptureFixture[str]
+def test_each_reference_is_served_by_name_with_its_heading_as_title(
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    for path in _reference_paths():
-        selector: str = path if form == "path" else path.removeprefix("references/")[:-3]
-        assert run(["skills", "get", "noesis", "--reference", selector, "--json"]) == 0
+    for name in _reference_names():
+        assert run(["skills", "get", "noesis", "--reference", name, "--json"]) == 0
         reference = _result(capsys)
-        content: str = (GUIDES / "noesis" / path).read_text(encoding="utf-8")
-        assert reference["reference"] == path
+        content: str = (REFERENCES / f"{name}.md").read_text(encoding="utf-8")
+        assert reference["reference"] == name
         assert reference["content"] == content
-        assert content.startswith(f"# {reference['title']}\n"), path
+        assert content.startswith(f"# {reference['title']}\n"), name
+
+
+@pytest.mark.parametrize("selector", ["capture.md", "references/capture.md"])
+def test_a_file_path_selects_the_same_reference(
+    selector: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(["skills", "get", "noesis", "--reference", selector, "--json"]) == 0
+
+    assert _result(capsys)["reference"] == "capture"
 
 
 def test_the_listing_carries_the_references(capsys: pytest.CaptureFixture[str]) -> None:
     assert run(["skills", "list", "--json"]) == 0
     noesis = next(guide for guide in _result(capsys)["guides"] if guide["name"] == "noesis")
 
-    assert [reference["name"] for reference in noesis["references"]] == _reference_paths()
+    assert [reference["name"] for reference in noesis["references"]] == _reference_names()
     assert all(reference["title"] for reference in noesis["references"])
 
 
-def test_an_unknown_reference_lists_the_available_paths(
+def test_an_unknown_reference_lists_the_available_names(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert run(["skills", "get", "noesis", "--reference", "references/nope.md", "--json"]) == 2
+    assert run(["skills", "get", "noesis", "--reference", "nope", "--json"]) == 2
     error = json.loads(capsys.readouterr().out)["error"]
 
     assert error["code"] == "INTEGRATION_001_SKILL_GUIDE_NOT_FOUND"
-    assert error["metadata"]["available"] == _reference_paths()
+    assert error["metadata"]["available"] == _reference_names()
     assert error["next_steps"] == ["Run `noesis skills get noesis` and read its References table."]
 
 
@@ -99,9 +107,7 @@ def test_an_empty_reference_is_a_usage_error(
     assert "--reference" in capsys.readouterr().err
 
 
-def test_a_reference_is_no_longer_a_positional_argument(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_reference_is_not_a_positional_argument(capsys: pytest.CaptureFixture[str]) -> None:
     assert run(["skills", "get", "noesis", "capture", "--json"]) == 2
     capsys.readouterr()
 
@@ -112,22 +118,22 @@ def test_the_references_table_lists_exactly_the_reference_files() -> None:
     rows: list[str] = TABLE_ROW.findall(table)
 
     assert len(rows) == len(set(rows)), "a reference is listed twice"
-    assert set(rows) == set(_reference_paths())
+    assert set(rows) == set(_reference_names())
 
 
 def test_every_reference_pointer_resolves() -> None:
-    named: set[str] = {path for page in _pages().values() for path in POINTER.findall(page)}
+    named: set[str] = {name for page in _pages().values() for name in POINTER.findall(page)}
 
     assert named, "the guide points to no reference"
-    assert named <= set(_reference_paths())
+    assert named <= set(_reference_names())
 
 
-def test_every_pointer_uses_the_reference_option() -> None:
-    for name, page in _pages().items():
+def test_every_pointer_uses_the_reference_option_with_a_bare_name() -> None:
+    for page_name, page in _pages().items():
         for match in ANY_GET.finditer(page):
-            rest: str = page[match.end() :].lstrip()
-            assert rest.startswith("--reference references/"), (
-                f"{name}: {page[match.start() :][:80]}"
+            pointer: str = page[match.start() :][:80]
+            assert POINTER.match(page, match.start()) or pointer.startswith(PLACEHOLDER_POINTER), (
+                f"{page_name}: {pointer}"
             )
 
 

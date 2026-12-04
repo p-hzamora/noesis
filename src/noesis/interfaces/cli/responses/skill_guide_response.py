@@ -7,7 +7,7 @@ class SkillGuideReferenceResponse(IRenderableResponse):
     """One reference of a guide, loaded only when its condition in the guide applies.
 
     Attributes:
-        name: Reference path, `references/<name>.md` (what `skills get <guide> --reference` takes).
+        name: Reference name, its file stem (what `skills get <guide> --reference` takes).
         title: First heading of the reference.
     """
 
@@ -25,8 +25,7 @@ class SkillGuideResponse(IRenderableResponse):
         name: Guide name (what `skills get` takes).
         title: First heading of the guide, or of the served reference.
         content: Kernel Markdown, or the reference's Markdown (empty in listings).
-        reference: The reference served, as `references/<name>.md`; `null` for the kernel and in
-            listings.
+        reference: The name of the reference served; `null` for the kernel and in listings.
         references: Every reference of the guide, sorted by name.
     """
 

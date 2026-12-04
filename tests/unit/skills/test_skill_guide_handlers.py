@@ -53,8 +53,8 @@ async def test_the_kernel_is_served_as_written_with_its_references_by_name() -> 
     assert guide.title == "noesis: guide"
     assert guide.content == KERNEL
     assert guide.references == (
-        SkillGuideReferenceDto(name="references/errors.md", title="Error codes"),
-        SkillGuideReferenceDto(name="references/vault_import.md", title="Import a vault or a file"),
+        SkillGuideReferenceDto(name="errors", title="Error codes"),
+        SkillGuideReferenceDto(name="vault_import", title="Import a vault or a file"),
     )
 
 
@@ -66,14 +66,14 @@ async def test_a_guide_without_references_has_none() -> None:
 
 
 @pytest.mark.parametrize(
-    "selector", ["references/vault_import.md", "vault_import", " references/vault_import.md "]
+    "selector", ["vault_import", " vault_import ", "vault_import.md", "references/vault_import.md"]
 )
 async def test_a_reference_is_served_whole_with_its_first_heading_as_title(
     selector: str,
 ) -> None:
     guide = await _get(_resources(vault_import=IMPORT_REFERENCE), reference=selector)
 
-    assert guide.reference == "references/vault_import.md"
+    assert guide.reference == "vault_import"
     assert guide.title == "Import a vault or a file"
     assert guide.content == IMPORT_REFERENCE
 
@@ -84,9 +84,7 @@ async def test_an_unknown_reference_names_the_available_ones() -> None:
             _resources(vault_import=IMPORT_REFERENCE, errors=ERRORS_REFERENCE), reference="nope"
         )
 
-    assert caught.value.metadata == {
-        "available": ["references/errors.md", "references/vault_import.md"]
-    }
+    assert caught.value.metadata == {"available": ["errors", "vault_import"]}
     assert caught.value.next_steps == (
         "Run `noesis skills get noesis` and read its References table.",
     )
@@ -110,6 +108,6 @@ async def test_the_listing_carries_each_guides_references() -> None:
 
     assert [(guide.name, guide.content) for guide in guides] == [("noesis", ""), ("other", "")]
     assert guides[0].references == (
-        SkillGuideReferenceDto(name="references/vault_import.md", title="Import a vault or a file"),
+        SkillGuideReferenceDto(name="vault_import", title="Import a vault or a file"),
     )
     assert guides[1].references == ()

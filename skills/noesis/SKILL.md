@@ -41,7 +41,7 @@ noesis skills get noesis
 ```
 
 Follow that guide. The guide ends with a References table; load a reference only when its
-condition applies, with `noesis skills get noesis --reference references/<file>.md`. Prefer
+condition applies, with `noesis skills get noesis --reference <name>`. Prefer
 `--json`; use `noesis <command> --help` for anything it does not cover. If `skills get` is unknown, the installed noesis is too old: say so and use
 `--help` for read-only discovery only.
 

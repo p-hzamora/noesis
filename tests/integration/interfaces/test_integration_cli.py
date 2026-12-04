@@ -247,8 +247,8 @@ def test_the_guide_documents_session_identity_children_and_worktrees(
     pages: list[str] = []
     for page in (
         ["noesis"],
-        ["noesis", "--reference", "references/capture.md"],
-        ["noesis", "--reference", "references/worktrees.md"],
+        ["noesis", "--reference", "capture"],
+        ["noesis", "--reference", "worktrees"],
     ):
         assert run(["skills", "get", *page]) == 0
         pages.append(capsys.readouterr().out)
