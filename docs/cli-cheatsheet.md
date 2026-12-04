@@ -547,13 +547,13 @@ Compare the checkout noesis runs from with its origin; exit 0 for every verdict.
 
 ### `noesis skills list`
 
-List the guides this noesis version ships, with their topics.
+List the guides this noesis version ships, with their references.
 
-### `noesis skills get NAME [TOPIC]`
+### `noesis skills get NAME [REFERENCE]`
 
-Print a guide (what an agent reads before using noesis), or one of its topics.
+Print a guide (what an agent reads before using noesis), or one of its references.
 
 | Argument or flag | Meaning |
 |---|---|
 | `NAME` | Guide name, e.g. `noesis`. (required) |
-| `TOPIC` | Topic to load, from the guide's Topics table; omit for the guide. |
+| `REFERENCE` | Reference to load, from the guide's References table; omit for the guide. |

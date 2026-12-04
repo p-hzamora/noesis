@@ -40,8 +40,8 @@ the capture thresholds. The hooks use the same lookup, so no flag is needed.
 noesis skills get noesis
 ```
 
-Follow that guide. The guide ends with a Topics table; load a topic only when its condition
-applies, with `noesis skills get noesis <topic>`. Prefer `--json`; use `noesis <command> --help` for anything it does not
+Follow that guide. The guide ends with a References table; load a reference only when its
+condition applies, with `noesis skills get noesis <name>`. Prefer `--json`; use `noesis <command> --help` for anything it does not
 cover. If `skills get` is unknown, the installed noesis is too old: say so and use
 `--help` for read-only discovery only.
 
