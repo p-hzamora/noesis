@@ -188,8 +188,9 @@ def test_every_command_in_the_guide_exists(capsys: pytest.CaptureFixture[str]) -
     run(["skills", "get", "noesis", "--json"])
     kernel = json.loads(capsys.readouterr().out)["result"]
     pages: list[str] = [kernel["content"]]
-    for topic in kernel["topics"]:
-        run(["skills", "get", "noesis", topic["name"]])
+    assert kernel["references"], "the guide ships no reference"
+    for reference in kernel["references"]:
+        run(["skills", "get", "noesis", reference["name"]])
         pages.append(capsys.readouterr().out)
     guide: str = "\n".join(pages)
     commands: set[tuple[str, str]] = set()
@@ -243,8 +244,11 @@ def test_doctor_reports_unreadable_agent_settings_as_a_failed_check(
 def test_the_guide_documents_session_identity_children_and_worktrees(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    run(["skills", "get", "noesis"])
-    guide: str = capsys.readouterr().out
+    pages: list[str] = []
+    for page in (["noesis"], ["noesis", "capture"], ["noesis", "worktrees"]):
+        assert run(["skills", "get", *page]) == 0
+        pages.append(capsys.readouterr().out)
+    guide: str = "\n".join(pages)
 
     assert "result.session_id" in guide
     assert "capture on --parent" in guide

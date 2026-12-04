@@ -1,8 +1,3 @@
----
-title: Briefing before a task
-load_when: Gathering recorded evidence before a task, or searching for another or planned project
----
-
 # Briefing before a task
 
 When the task targets another checkout or a planned project, pass its repository root with

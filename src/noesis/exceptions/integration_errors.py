@@ -1,6 +1,6 @@
 """Errors raised while integrating noesis with an agent."""
 
-from .base import DomainException, InfrastructureException, InterfaceException
+from .base import InfrastructureException, InterfaceException
 
 
 class AgentSettingsInvalidError(InfrastructureException):
@@ -15,10 +15,8 @@ class SkillGuideNotFoundError(InterfaceException):
     __error_code__ = "INTEGRATION_001_SKILL_GUIDE_NOT_FOUND"
 
 
-class SkillGuideTopicInvalidError(DomainException):
-    """A packaged guide topic lacks the `title` and `load_when` frontmatter it must start with."""
-
-    __error_code__ = "INTEGRATION_002_SKILL_GUIDE_TOPIC_INVALID"
+# INTEGRATION_002 was the invalid guide topic frontmatter. References carry no frontmatter; the
+# code stays reserved and must never be reused.
 
 
 # INTEGRATION_102 was the Obsidian MCP failure. The backends were removed (C2, D-018); the code

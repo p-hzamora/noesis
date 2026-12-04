@@ -1,4 +1,4 @@
-"""The packaged reader keeps guides and their topic folders apart."""
+"""The packaged reader keeps guides and their reference folders apart."""
 
 from pathlib import Path
 
@@ -17,26 +17,27 @@ pytestmark = pytest.mark.unit
 @pytest.fixture
 def guides_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "noesis.md").write_text("# kernel\n", encoding="utf-8")
-    topics: Path = tmp_path / "noesis"
-    topics.mkdir()
-    (topics / "vault_import.md").write_text("---\ntitle: T\n---\n", encoding="utf-8")
-    (topics / "notes.txt").write_text("ignored", encoding="utf-8")
-    (topics / "nested.md").mkdir()
+    references: Path = tmp_path / "noesis" / "references"
+    references.mkdir(parents=True)
+    (references / "vault_import.md").write_text("# Import\n", encoding="utf-8")
+    (references / "notes.txt").write_text("ignored", encoding="utf-8")
+    (references / "nested.md").mkdir()
+    (tmp_path / "noesis" / "stray.md").write_text("# not a reference\n", encoding="utf-8")
     monkeypatch.setattr(adapter_module, "_guides_folder", lambda: tmp_path)
     return tmp_path
 
 
-def test_guides_ignore_the_topic_folders(guides_root: Path) -> None:
+def test_guides_ignore_the_reference_folders(guides_root: Path) -> None:
     assert PackagedSkillResourceReaderAdapter().read_guides() == {"noesis": "# kernel\n"}
 
 
-def test_topics_are_the_markdown_files_of_the_guide_folder(guides_root: Path) -> None:
-    assert PackagedSkillResourceReaderAdapter().read_topics("noesis") == {
-        "vault_import": "---\ntitle: T\n---\n"
+def test_references_are_the_markdown_files_of_the_references_folder(guides_root: Path) -> None:
+    assert PackagedSkillResourceReaderAdapter().read_references("noesis") == {
+        "vault_import": "# Import\n"
     }
 
 
-def test_a_guide_without_a_topic_folder_has_no_topics(guides_root: Path) -> None:
+def test_a_guide_without_a_references_folder_has_no_references(guides_root: Path) -> None:
     (guides_root / "plain.md").write_text("# plain\n", encoding="utf-8")
 
-    assert PackagedSkillResourceReaderAdapter().read_topics("plain") == {}
+    assert PackagedSkillResourceReaderAdapter().read_references("plain") == {}

@@ -13,12 +13,12 @@ installed noesis version. Use `noesis <command> --help` for anything not covered
   `--session` or `--parent`, a missing `--session`, `--parent` equal to the session, running
   outside a git repository).
 - Never guess commands or flags. If something is not in this guide, run `--help`.
-- To record something yourself, use `remember` (below) or `curate apply`
+- To record something yourself, use `remember` (`noesis skills get noesis remember`) or `curate apply`
   (`noesis skills get noesis curate`); records start `proposed` and a person decides later. Never edit the store by other means.
 - Costly or settings-changing commands (`curate brief`, `curate apply`, `integrate … --yes`)
   only when the user asked for them. `--dry-run` on both shows the result without writing.
 - To read what is already known before a task, use `noesis search` (add `--briefing digest` or
-  `synthesis` for a briefing).
+  `synthesis` for a briefing; `noesis skills get noesis search`).
 
 ## Answer ordinary questions
 
@@ -56,7 +56,7 @@ a mixed question fails, answer from the evidence you could verify and identify t
 remains open. Ask one focused question only if the missing detail would change the answer.
 
 Answering a question is read-only. When the user explicitly asks to remember new information,
-use the remember workflow below with the intended project scope and a source for the new
+use the remember workflow (`noesis skills get noesis remember`) with the intended project scope and a source for the new
 information (for example, `agent_session:<id>` for a reason the user supplied in this session).
 
 ## Which env file
@@ -93,47 +93,10 @@ noesis [--env-file <path>] capture runs --session <SESSION_ID> --json          #
 noesis [--env-file <path>] capture off --session <SESSION_ID> --json
 ```
 
-### The session id
-
-noesis stores the session under its own id, `<repo>-<12 hex>`, derived from the id you give it
-and from the repository, so the CLI and the hooks always agree. `result.session_id` of every
-capture command is that stored id; passing it back as `--session` is stable.
-
-- Claude Code: pass `${CLAUDE_SESSION_ID}`, as in the examples.
-- Codex: leave `--session` out. noesis reads the Codex thread id (`CODEX_THREAD_ID`, then
-  `CODEX_SESSION_ID`), which stays the same after `codex resume`, so every command finds the
-  same session.
-- A harness with no session id of its own: leave `--session` out of `capture on`. If
-  `NOESIS_SESSION_ID` is exported noesis uses it; otherwise it starts a fresh session and prints
-  its id in `result.session_id`. Pass that id as `--session` to every later command (`status`,
-  `runs`, `off`); without one they fail with `CAPTURE_202_SESSION_ID_MISSING` (exit 2).
-- `result.generated` is `true` when noesis had to choose the id itself (nothing was given and
-  nothing was in the environment); it also prints a `warning:` on stderr. No hook can match a
-  generated id, because the hooks only know the agent's own session id: the session would never
-  be captured. Do not report success; run `capture on --session <the agent's session id>`
-  instead (in Claude Code: `${CLAUDE_SESSION_ID}`). Use a generated id only on a harness that
-  gives hooks nothing to match, and say so to the user.
-- A blank value is never an id. `--session ""` or `--session "  "` (and a blank `--parent`)
-  fails with `INTERFACE_003_BLANK_SESSION_ID` (exit 2) before anything is read or written; it is
-  not replaced by the environment. A blank `NOESIS_SESSION_ID` or Codex variable counts as not
-  set. Only a hook payload with a blank id reaches `CAPTURE_001_INVALID_SESSION_ID`, and hooks
-  never fail the session.
-- Capture commands work only inside a git repository: outside one they fail with
-  `INTERFACE_002_NOT_IN_GIT_REPOSITORY` (exit 2), because the session is stored per repository.
-- `capture on` is idempotent: a repeat call keeps the pending commits and the transcript
-  cursor, keeps the mode unless you pass `--mode`, and changes nothing.
-- A sub-agent gets its own session with `capture on --parent <PARENT_SESSION_ID> --json`. It
-  keeps its own pending commits, inherits the parent's mode, and is never given the parent's
-  id. `capture runs --session <PARENT_SESSION_ID> --children --json` merges its runs in; each
-  run carries its `session_id`. The parent must be switched on (`CAPTURE_201_SESSION_NOT_FOUND`,
-  exit 1, if not), must not be blank, and must not be the sub-agent's own session
-  (`INTERFACE_004_SELF_PARENT_SESSION`, exit 2); the harness' own id is never used as the parent.
-- After upgrading from a noesis that derived ids differently, run `capture on` again in each
-  session you want captured; sessions switched on by the older version are not found under the
-  new ids (their old state stays where it is).
-
-Linked worktrees of a repository count as one repository.
-Details: `noesis skills get noesis worktrees`.
+The session id: in Claude Code pass `${CLAUDE_SESSION_ID}`; in Codex leave `--session` out
+(noesis reads the Codex thread id). Pass `result.session_id` back as `--session` to later
+commands. Generated or blank ids, sub-agents (`--parent`), worktrees, hooks and thresholds:
+`noesis skills get noesis capture`.
 
 After `capture on`, always verify before you report success:
 
@@ -147,76 +110,20 @@ After `capture on`, always verify before you report success:
 4. Tell the user which env file and state dir were used. `capture on` and
    `capture status` include them as `env_file` and `state_dir`.
 
-Once on, nothing else is needed. After each `git commit` and at the end of each turn, the
-Claude Code hooks hand finished work to the curator in the background. A change counts
-when the pending commits together reach the size thresholds (`config show`, run with the
-same env file; `noesis skills get noesis setup`). If `capture runs` shows `handed_over` without a result yet, the curator is
-still running.
+## References
 
-## Remember something on purpose
+Load a reference only when its condition applies: `noesis skills get noesis <name>`.
 
-`noesis remember` is the way to record a lesson, decision or observation yourself. It checks the store for
-records that resemble yours before writing, and never merges or promotes anything.
-
-```bash
-noesis remember --as knowledge --subtype gotcha --title "<short>" --body "<text>" \
-  --source commit:<full sha> [--refines catalog:skill:<name>] [--supersedes <ID>] --json
-noesis remember --as experience --body "<what happened>" --source agent_session:<id> --json
-noesis remember --as knowledge ... --check --json         # report duplicates, write nothing
-```
-
-- Same sources, actor and redaction rules as every record write (`noesis skills get noesis store`); knowledge is written `proposed`.
-- Scope: the repository of the working directory by default; `--space-wide`, `--project <key>` or
-  `--target-root <dir>` choose another. `result.scope` says what applied.
-- `--idempotency-key` is optional: by default repeating the same command replays the first result
-  (`replayed: true`). `KNOWLEDGE_203` still means the key was used for a different request.
-- `result.reconciliation.duplicates` lists records that say almost the same: do not write it
-  again; run with `--check` first when unsure, and let the user decide via `noesis consolidation
-  propose` (`noesis skills get noesis review`). `related` lists weaker matches.
-- `--refines` / `--supersedes` propose assertions (status `proposed`) from the new record; a person
-  accepts them. If the record was written but an assertion failed
-  (`KNOWLEDGE_296_REMEMBER_PARTIALLY_APPLIED`), rerun the same command with the key in
-  `error.metadata.idempotency_key` instead of writing a new record.
-
-## Search the record store
-
-```text
-noesis search <query> [--project <key> | --target-root <path> | --all-projects] [--tag <t>]... [--type knowledge|experience]...
-                      [--status <s>]... [--limit 1..50] [--include-stale] [--require-semantic] [--semantic]
-                      [--need <facet>]... [--runtime claude-code|codex]... [--resource-limit 0..20] [--no-resources]
-                      [--briefing none|digest|synthesis] [--budget-chars <n>] [--json]
-```
-
-- Scope: the active space. Default project: the git repository you run it in (the same name
-  `remember` uses), plus space-wide records. `--project` names another one; `--all-projects`
-  searches every project (not together with `--project`). Outside a repository, or for a project the
-  space does not have, it searches space-wide records only and says so in `result.warnings`
-  (`result.scope.space_wide_only: true`). Search never creates a project.
-- Hits (`result.hits[]`, best first): `id`, `type`, `subtype`, `title`, `revision`, `status`,
-  `authority`, `project`, `sources`, `revised_at`, `rank`. `authority` is a label, in this order:
-  `authoritative`, `experience`, `proposed` / `unreviewed`, `superseded`, `retracted`. Retracted records
-  are left out unless `--status retracted`. Treat only `authoritative` as settled; `proposed` is a
-  proposal.
-- `result.index`: `pending_changes`, `stale_hits`, `filter_shortfall` (fewer hits than `--limit`
-  matched the filters) and `semantic.state`: `absent` (not installed or mode `off`), `unavailable`
-  (no prepared model, embedder not running, or a rebuild in progress), `lagging` or `ready`.
-  Semantic search is optional and English only; when it is missing, text and shared-source search
-  still run. Identifier-like queries (backticks, `--flags`, paths, `a.b`, snake_case, camelCase,
-  UUIDs, `KEY-123`) keep the text order; semantic only appends records after them.
-- Errors: `RETRIEVAL_101_SEMANTIC_INDEX_UNAVAILABLE` (`--require-semantic` while the state is `absent` or
-  `unavailable`), `RETRIEVAL_202_INDEX_REBUILD_REQUIRED` (run `noesis index rebuild --yes`),
-  `INTEGRATION_103_GRAPH_STORE_UNAVAILABLE` (Neo4j is down). An empty query, `--limit` outside 1..50, or
-  `--project` with `--all-projects` is a usage error (exit 2).
-
-Resources (skills, agents, tools ranked for the task; on by default) and `--briefing` output.
-Details: `noesis skills get noesis search`.
-
-## Other tasks
-
-- Write your own records with `curate apply`, or retry a parked curation. Details: `noesis skills get noesis curate`.
-- `store init`, `record get` / `revise`, store error codes and `index` commands. Details: `noesis skills get noesis store`.
-- Assertions, `review` decisions and `consolidation` of overlapping Knowledge. Details: `noesis skills get noesis review`.
-- Register capabilities and check what is available with `catalog`. Details: `noesis skills get noesis catalog`.
-- Import a vault or a file with `import`, including vault links. Details: `noesis skills get noesis import`.
-- Gather evidence before a task, or for another checkout (`--target-root`). Details: `noesis skills get noesis briefing`.
-- `doctor`, `config`, `update`, `skills`, `integrate` and common error codes. Details: `noesis skills get noesis setup`.
+| Load when | Reference |
+|---|---|
+| Capturing a session: session ids (Codex, no-id harness, generated or blank ids), sub-agents, upgrades, hooks and thresholds | `capture` |
+| Capturing in a linked git worktree, or `capture runs` shows `ambiguous_worktree` | `worktrees` |
+| Recording a lesson, decision or observation yourself with `noesis remember` | `remember` |
+| Running `noesis search`: flags, scope, hits, index state, errors, ranked resources and briefing output | `search` |
+| Gathering recorded evidence before a task, or searching for another or planned project | `briefing` |
+| Running `noesis curate`, writing your own candidates, or a curation failed and was parked | `curate` |
+| Running `noesis store`, `record` or `index` commands, or handling a store or record-write error | `store` |
+| Proposing assertions, deciding the review queue, or consolidating overlapping Knowledge | `review` |
+| Registering, listing or checking skills, agents, CLI tools or MCP servers with `noesis catalog` | `catalog` |
+| Running `noesis import` or fixing imported vault links | `import` |
+| Running `doctor`, `config`, `update`, `skills` or `integrate`, or looking up a common error code | `setup` |

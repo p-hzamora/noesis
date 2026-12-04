@@ -1,8 +1,3 @@
----
-title: Curate work into records
-load_when: Running `noesis curate`, writing your own candidates, or a curation failed and was parked
----
-
 # Curate work into records
 
 ```bash

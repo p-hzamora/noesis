@@ -1,8 +1,3 @@
----
-title: The record store (Neo4j)
-load_when: Running `noesis store`, `record` or `index` commands, or handling a store or record-write error
----
-
 # The record store (Neo4j)
 
 `remember`, `record` and `store` keep structured records in a local Neo4j database, separate from the vault.

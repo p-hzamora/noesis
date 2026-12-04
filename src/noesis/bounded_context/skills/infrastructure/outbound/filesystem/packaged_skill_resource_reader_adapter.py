@@ -11,6 +11,7 @@ GUIDES_ROOT: Path = (
     Path(__file__).resolve().parents[7] / GUIDES_FOLDER
 )  # filesystem/outbound/infrastructure/skills/bounded_context/noesis/src/<root>
 GUIDE_SUFFIX: str = ".md"
+REFERENCES_FOLDER: str = "references"  # skill_guides/<guide>/references/<name>.md
 STUBS_FOLDER: str = "skills"
 STUBS_ROOT: Path = GUIDES_ROOT.parent / STUBS_FOLDER
 STUB_FILE: str = "SKILL.md"
@@ -22,8 +23,8 @@ class PackagedSkillResourceReaderAdapter(ISkillResourceReader):
     def read_guides(self) -> dict[str, str]:
         return _read_markdown(_guides_folder())
 
-    def read_topics(self, guide: str) -> dict[str, str]:
-        folder: Traversable | Path = _guides_folder().joinpath(guide)
+    def read_references(self, guide: str) -> dict[str, str]:
+        folder: Traversable | Path = _guides_folder().joinpath(guide, REFERENCES_FOLDER)
         return _read_markdown(folder) if folder.is_dir() else {}
 
     def read_stubs(self) -> dict[str, str]:
@@ -42,7 +43,7 @@ def _guides_folder() -> Traversable | Path:
 
 
 def _read_markdown(folder: Traversable | Path) -> dict[str, str]:
-    """Markdown files of one folder by stem; subfolders (a guide's topics) are skipped."""
+    """Markdown files of one folder by stem; subfolders (a guide's references) are skipped."""
     return {
         item.name.removesuffix(GUIDE_SUFFIX): item.read_text(encoding="utf-8")
         for item in folder.iterdir()

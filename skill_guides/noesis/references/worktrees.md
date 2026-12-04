@@ -1,8 +1,3 @@
----
-title: Worktrees
-load_when: Capturing in a linked git worktree, or `capture runs` shows `ambiguous_worktree`
----
-
 # Worktrees
 
 Every worktree of a repository is one repository: commits made in a linked worktree are

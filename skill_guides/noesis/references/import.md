@@ -1,8 +1,3 @@
----
-title: Import a vault or a file into the record store
-load_when: Running `noesis import` or fixing imported vault links
----
-
 # Import a vault or a file into the record store
 
 ```bash

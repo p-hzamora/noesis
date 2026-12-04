@@ -12,8 +12,8 @@ class ISkillResourceReader(abc.ABC):
         ...
 
     @abc.abstractmethod
-    def read_topics(self, guide: str) -> dict[str, str]:
-        """A guide's topics: raw Markdown (frontmatter included) by topic name; empty if none."""
+    def read_references(self, guide: str) -> dict[str, str]:
+        """A guide's references: Markdown by reference name; empty if it has none."""
         ...
 
     @abc.abstractmethod

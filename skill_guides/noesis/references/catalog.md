@@ -1,8 +1,3 @@
----
-title: The catalog (what you may use, and what is available now)
-load_when: Registering, listing or checking skills, agents, CLI tools or MCP servers with `noesis catalog`
----
-
 # The catalog (what you may use, and what is available now)
 
 `catalog` keeps a record of capabilities (`skill`, `agent`, `cli_tool`, `mcp_server`) in the same

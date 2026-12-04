@@ -1,8 +1,3 @@
----
-title: Setup and diagnosis
-load_when: Running `doctor`, `config`, `update`, `skills` or `integrate`, or looking up a common error code
----
-
 # Setup and diagnosis
 
 ```bash

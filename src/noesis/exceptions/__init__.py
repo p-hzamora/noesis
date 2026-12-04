@@ -37,7 +37,6 @@ from .integration_errors import (
     GraphStoreQueryFailedError,
     GraphStoreUnavailableError,
     SkillGuideNotFoundError,
-    SkillGuideTopicInvalidError,
     SkillPathIsLinkError,
     SkillWriteFailedError,
 )
@@ -184,7 +183,6 @@ __all__ = [
     "SelfParentSessionError",
     "SessionIdentityMissingError",
     "SkillGuideNotFoundError",
-    "SkillGuideTopicInvalidError",
     "SkillPathIsLinkError",
     "SkillWriteFailedError",
     "VaultNotConfiguredError",

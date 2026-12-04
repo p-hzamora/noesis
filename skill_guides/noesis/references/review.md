@@ -1,8 +1,3 @@
----
-title: Assertions and review (Neo4j)
-load_when: Proposing assertions, deciding the review queue, or consolidating overlapping Knowledge
----
-
 # Assertions and review (Neo4j)
 
 An assertion says how two records relate; every proposal waits in a queue for a decision. Both

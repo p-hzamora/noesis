@@ -3,39 +3,37 @@
 from .i_renderable_response import IRenderableResponse
 
 
-class SkillGuideTopicResponse(IRenderableResponse):
-    """One topic of a guide, loaded only when its condition applies.
+class SkillGuideReferenceResponse(IRenderableResponse):
+    """One reference of a guide, loaded only when its condition in the guide applies.
 
     Attributes:
-        name: Topic name (what `skills get <guide> <topic>` takes).
-        title: What the topic covers.
-        load_when: When an agent should load it.
+        name: Reference name (what `skills get <guide> <reference>` takes).
+        title: First heading of the reference.
     """
 
     name: str
     title: str
-    load_when: str
 
     def render(self) -> str:
-        return f"{self.name}  {self.load_when}"
+        return f"{self.name}  {self.title}"
 
 
 class SkillGuideResponse(IRenderableResponse):
-    """`noesis skills get`: one packaged guide or topic (also an entry of the listing).
+    """`noesis skills get`: one packaged guide or reference (also an entry of the listing).
 
     Attributes:
         name: Guide name (what `skills get` takes).
-        title: First heading of the guide, or the served topic's title.
-        content: Kernel Markdown with its Topics table, or the topic's body (empty in listings).
-        topic: The topic served; `null` for the kernel and in listings.
-        topics: Every topic of the guide, sorted by name.
+        title: First heading of the guide, or of the served reference.
+        content: Kernel Markdown, or the reference's Markdown (empty in listings).
+        reference: The reference served; `null` for the kernel and in listings.
+        references: Every reference of the guide, sorted by name.
     """
 
     name: str
     title: str
     content: str = ""
-    topic: str | None = None
-    topics: tuple[SkillGuideTopicResponse, ...] = ()
+    reference: str | None = None
+    references: tuple[SkillGuideReferenceResponse, ...] = ()
 
     def render(self) -> str:
         return self.content
@@ -54,7 +52,7 @@ class SkillGuideListResponse(IRenderableResponse):
         lines: list[str] = []
         for guide in self.guides:
             lines.append(f"{guide.name}  {guide.title}")
-            lines += [f"  topic: {topic.render()}" for topic in guide.topics]
+            lines += [f"  reference: {reference.render()}" for reference in guide.references]
         return "\n".join(lines)
 
 
