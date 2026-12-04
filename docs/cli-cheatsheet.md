@@ -549,11 +549,11 @@ Compare the checkout noesis runs from with its origin; exit 0 for every verdict.
 
 List the guides this noesis version ships, with their references.
 
-### `noesis skills get NAME [REFERENCE]`
+### `noesis skills get NAME`
 
 Print a guide (what an agent reads before using noesis), or one of its references.
 
 | Argument or flag | Meaning |
 |---|---|
 | `NAME` | Guide name, e.g. `noesis`. (required) |
-| `REFERENCE` | Reference to load, from the guide's References table; omit for the guide. |
+| `--reference REFERENCE` | Reference to load, as the guide's References table shows it (`references/<name>.md`) or bare (`<name>`); omit for the guide. |
