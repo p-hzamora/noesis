@@ -556,4 +556,4 @@ Print a guide (what an agent reads before using noesis), or one of its reference
 | Argument or flag | Meaning |
 |---|---|
 | `NAME` | Guide name, e.g. `noesis`. (required) |
-| `--reference REFERENCE` | Reference to load, as the guide's References table shows it (`references/<name>.md`) or bare (`<name>`); omit for the guide. |
+| `--reference REFERENCE` | Reference to load, by the name the guide's References table shows (e.g. `capture`); omit for the guide. |
