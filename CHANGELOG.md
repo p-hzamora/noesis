@@ -16,8 +16,6 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   the `git commit*` hook is only a fast path. Commits are stored with subject, stat, patch-id,
   branch and repo, and history rewrites are reconciled (see ADR-0009). `capture on` remains for
   `--mode dry-run`, `--parent` and forcing a session on.
-### Changed
-
 - `install.sh` installs with uv only, on Python 3.14 (`>=3.14` picked 3.15, where `noesis[semantic]`
   has no onnxruntime wheels). When uv is not on `PATH` it says so and downloads a private copy into
   `~/.local/share/noesis/uv` (no `PATH` or profile change); `--uninstall` removes it. It runs
