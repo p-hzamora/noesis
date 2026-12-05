@@ -21,8 +21,8 @@ Common error codes: `CORE_002_VAULT_NOT_CONFIGURED` (`import run` needs `NOESIS_
 `INTERFACE_004_SELF_PARENT_SESSION` (`--parent` is the session itself; exit 2),
 `CAPTURE_001_INVALID_SESSION_ID` (a blank id that reached the domain, in practice a hook payload),
 `CAPTURE_202_SESSION_ID_MISSING` (no `--session` and none in the environment, exit 2; run
-`capture on` and pass back `result.session_id`),
-`CAPTURE_201_SESSION_NOT_FOUND` (`--parent` names a session that was never switched on),
+`capture on` and pass back `result.session_id`, or use the agent's own session id),
+`CAPTURE_201_SESSION_NOT_FOUND` (`--parent` names a session that has no capture state yet: no hook has run for it and it was never switched on),
 `KNOWLEDGE_241_CURATION_FAILED` (curation failed and the ticket is parked; see `curate parked`),
 `KNOWLEDGE_243_CURATION_REJECTED` (`curate apply` rejected an entry; the payload was kept),
 `INTERFACE_002_NOT_IN_GIT_REPOSITORY` (run `capture` and `curate apply` from inside the repository),
