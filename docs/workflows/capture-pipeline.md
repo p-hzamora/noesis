@@ -1,7 +1,9 @@
 # The whole pipeline: from a commit to a record
 
 The other pages are pieces of this single flow. Claude Code runs the hooks; nobody types
-them.
+them. Installing the hooks is the opt-in: the first hook of a session inside a git repository
+auto-enables a live session, and commits are found by comparing repository state, not by
+matching a command ([ADR-0009](../adr/0009-state-based-capture.md)).
 
 ```mermaid
 sequenceDiagram
@@ -15,14 +17,15 @@ sequenceDiagram
     participant LLM as claude -p (curator)
     participant Store as knowledge store (Neo4j)
 
-    Dev->>CC: noesis capture on --session S
-    CC->>Cap: EnableCapture -> session S enabled
-    Dev->>CC: work, then git commit
-    CC->>Hook: PostToolUse (Bash git commit) JSON on stdin
-    Hook->>Cap: RecordCommit(S, cwd, worktree hint)
-    Cap->>State: HEAD sha, subject, size, branch of the worktree that committed, added to pending
-    CC->>Hook: Stop (end of turn) JSON on stdin
-    Hook->>Cap: FlushCapture(S, transcript, final=false)
+    Dev->>CC: work, commit with any tool (git, a commit helper, an IDE)
+    CC->>Hook: first hook of the session (any event) JSON on stdin
+    Hook->>Cap: auto-enable S (live) if in a git repo and capture.auto_enable, unless `capture off`
+    Cap->>State: session S enabled, baseline = every worktree HEAD
+    CC->>Hook: Stop / SessionEnd JSON on stdin
+    Hook->>Cap: FlushCapture(S, transcript, final)
+    Cap->>Cap: reconcile rewrites: drop unreachable pending, map rewritten by patch-id, HEAD behind baseline resets it
+    Cap->>State: every commit in baseline..HEAD: subject, stat, patch-id, branch, repo, added to pending
+    Note over CC,Hook: optional fast path: PostToolUse (git commit*) marks the commit sooner
     Cap->>Cap: gates: enabled, pending, debounce, size, transcript, real work
     Cap->>State: write briefs/S/TIME-HEAD.json (WorkBriefContract)
     Cap->>Cur: spawn detached, NOESIS_HOOK=1, stdout -> .result.json
@@ -33,5 +36,7 @@ sequenceDiagram
     Cur->>Store: write proposed records (capture never accepts)
     Cur->>State: .result.json (read by `noesis capture runs`)
 ```
+
+`noesis capture on --session S` stays optional: `--mode dry-run`, `--parent`, forcing a session on.
 
 Back to [workflows](README.md).
