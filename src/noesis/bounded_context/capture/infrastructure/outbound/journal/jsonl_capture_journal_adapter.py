@@ -11,6 +11,7 @@ from noesis.bounded_context.capture.domain.value_objects import SessionId
 from noesis.bounded_context.capture.infrastructure.outbound.publishing import (
     BriefFiles,
 )
+from noesis.exceptions import InvalidSessionIdError
 from noesis.shared_kernel.domain import (
     JsonObject,
 )
@@ -51,3 +52,15 @@ class JsonlCaptureJournalAdapter(ICaptureJournal):
             )
             runs.append(run.model_copy(update={"result": result}) if result else run)
         return runs
+
+    async def sessions(self) -> list[SessionId]:
+        """The sessions named by the journal files (sorted); unsafe file names are skipped."""
+        if not self._folder.is_dir():
+            return []
+        found: list[SessionId] = []
+        for path in sorted(self._folder.glob("*.jsonl")):
+            try:
+                found.append(SessionId(value=path.stem))
+            except InvalidSessionIdError:
+                continue
+        return found

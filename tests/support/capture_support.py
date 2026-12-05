@@ -300,6 +300,9 @@ class InMemoryJournal(ICaptureJournal):
     async def read(self, session_id: SessionId) -> list[CaptureRunDto]:
         return list(self.entries.get(session_id.value, []))
 
+    async def sessions(self) -> list[SessionId]:
+        return [SessionId(value=value) for value in sorted(self.entries)]
+
     def outcomes(self, session_id: str = SESSION) -> list[str]:
         return [entry.outcome for entry in self.entries.get(session_id, [])]
 

@@ -15,6 +15,7 @@ from noesis.bounded_context.capture.application.handlers.commands import (
 from noesis.bounded_context.capture.application.handlers.queries import (
     GetCaptureStatusHandler,
     ListCaptureRunsHandler,
+    ListRecentCaptureRunsHandler,
     ResolveSessionIdentityHandler,
 )
 from noesis.bounded_context.capture.application.ports.uow import ICaptureUnitOfWork
@@ -81,6 +82,7 @@ class CaptureHandlers:
         flush: Hand pending work over when ready.
         status: Session status.
         runs: Session journal.
+        recent: Most recent journal entries across every session.
         resolve: Which stored session id a command runs under.
     """
 
@@ -91,6 +93,7 @@ class CaptureHandlers:
     flush: FlushCaptureHandler
     status: GetCaptureStatusHandler
     runs: ListCaptureRunsHandler
+    recent: ListRecentCaptureRunsHandler
     resolve: ResolveSessionIdentityHandler
 
 
@@ -141,6 +144,7 @@ def build_capture(environment: Environment) -> CaptureHandlers:
     registry = JsonFileRepoRegistryAdapter(
         root / "repos.json", lock_timeout_seconds=LOCK_TIMEOUT_SECONDS
     )
+    generator = SessionIdGenerator()
     resolver = SessionIdentityResolver(
         identity=ChainSessionIdentitySourceAdapter(
             [  # harness sources first, then the variable a user exports
@@ -151,7 +155,7 @@ def build_capture(environment: Environment) -> CaptureHandlers:
             ]
         ),
         vcs=vcs,
-        generator=SessionIdGenerator(),
+        generator=generator,
     )
     publishers = WorkBriefPublisherResolver(
         {
@@ -207,5 +211,6 @@ def build_capture(environment: Environment) -> CaptureHandlers:
         runs=ListCaptureRunsHandler(
             journal=journal, tree=JsonFileCaptureSessionTreeReaderAdapter(root / "sessions")
         ),
+        recent=ListRecentCaptureRunsHandler(journal=journal, generator=generator),
         resolve=ResolveSessionIdentityHandler(resolver=resolver),
     )

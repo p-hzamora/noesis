@@ -8,6 +8,7 @@ from noesis.exceptions import InvalidSessionIdError
 
 DIGEST_LENGTH: int = 12
 _DERIVED_SUFFIX: re.Pattern[str] = re.compile(rf"-([0-9a-f]{{{DIGEST_LENGTH}}})$")
+_DERIVED_ID: re.Pattern[str] = re.compile(rf"^(?P<repo>.+)-[0-9a-f]{{{DIGEST_LENGTH}}}$")
 
 
 class SessionIdGenerator:
@@ -39,3 +40,13 @@ class SessionIdGenerator:
         """A short provenance label: the digest of a derived id, else its first characters."""
         match: re.Match[str] | None = _DERIVED_SUFFIX.search(session_id.value)
         return match.group(1) if match else session_id.short
+
+    def repo_of(self, session_id: SessionId) -> RepoId | None:
+        """The repository a derived id was made in; None for an id of another shape."""
+        match: re.Match[str] | None = _DERIVED_ID.fullmatch(session_id.value)
+        if match is None:
+            return None
+        try:
+            return RepoId.parse(match.group("repo"))
+        except ValueError:  # e.g. a UUID: what precedes the suffix is not `<name>-<8 hex>`
+            return None

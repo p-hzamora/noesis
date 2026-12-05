@@ -7,8 +7,8 @@ from typing import Annotated
 import typer
 
 from noesis.bounded_context.capture.application.dtos import (
-    CaptureRunListDto,
     CaptureStatusDto,
+    RecentCaptureRunListDto,
     ResolvedIdentityDto,
 )
 from noesis.bounded_context.capture.application.handlers.commands import (
@@ -18,15 +18,25 @@ from noesis.bounded_context.capture.application.handlers.commands import (
 from noesis.bounded_context.capture.application.handlers.queries import (
     GetCaptureStatusQuery,
     ListCaptureRunsQuery,
+    ListRecentCaptureRunsQuery,
     ResolveSessionIdentityQuery,
 )
 from noesis.bounded_context.capture.domain.value_objects import CaptureModeEnum
 from noesis.core import Environment
-from noesis.exceptions import BlankSessionIdError, NotInGitRepositoryError, SelfParentSessionError
+from noesis.exceptions import (
+    BlankSessionIdError,
+    NotInGitRepositoryError,
+    SelfParentSessionError,
+    SessionIdentityMissingError,
+)
 from noesis.interfaces.cli import output
 from noesis.interfaces.cli.bootstrap import CaptureHandlers, build_capture
 from noesis.interfaces.cli.options import JsonOption, SessionOption
-from noesis.interfaces.cli.responses import CaptureRunListResponse, CaptureStatusResponse
+from noesis.interfaces.cli.responses import (
+    CaptureRunListResponse,
+    CaptureStatusResponse,
+    RecentCaptureRunListResponse,
+)
 from noesis.interfaces.cli.state import cli_state
 
 capture_app: typer.Typer = typer.Typer(
@@ -198,15 +208,27 @@ def capture_runs(
     ] = False,
     as_json: JsonOption = False,
 ) -> None:
-    """Show the session journal: marks, hand-overs, skips, and curation results."""
+    """Show the session journal: marks, hand-overs, skips, and curation results.
+
+    With no --session and no ambient session id, show the most recent entries of every
+    session instead, newest first.
+    """
     given: str | None = _given("--session", session)
     handlers: CaptureHandlers = build_capture(cli_state(context).environment())
 
-    async def read() -> CaptureRunListDto:
-        identity: ResolvedIdentityDto = await _identity(handlers, given)
+    async def read() -> CaptureRunListResponse | RecentCaptureRunListResponse:
+        try:
+            identity: ResolvedIdentityDto = await _identity(handlers, given)
+        except SessionIdentityMissingError:  # nothing names a session: look across all of them
+            if children:
+                output.warn("--children needs a session (--session or an ambient id); ignored.")
+            recent: RecentCaptureRunListDto = await handlers.recent.handle(
+                ListRecentCaptureRunsQuery(limit=limit)
+            )
+            return RecentCaptureRunListResponse.model_validate(recent)
         query = ListCaptureRunsQuery(
             session_id=identity.session_id, limit=limit, include_children=children
         )
-        return await handlers.runs.handle(query)
+        return CaptureRunListResponse.model_validate(await handlers.runs.handle(query))
 
-    output.emit(CaptureRunListResponse.model_validate(asyncio.run(read())))
+    output.emit(asyncio.run(read()))

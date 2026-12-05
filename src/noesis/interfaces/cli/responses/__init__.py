@@ -18,7 +18,12 @@ from .assertion_response import (
     AssertionListResponse,
     AssertionProposeResponse,
 )
-from .capture_run_response import CaptureRunListResponse, CaptureRunResponse
+from .capture_run_response import (
+    CaptureRunListResponse,
+    CaptureRunResponse,
+    RecentCaptureRunListResponse,
+    RecentCaptureRunResponse,
+)
 from .capture_status_response import CaptureStatusResponse
 from .catalog_response import (
     AvailabilitySummaryResponse,
@@ -203,6 +208,8 @@ __all__ = [
     "CaptureRunListResponse",
     "CaptureRunResponse",
     "CaptureStatusResponse",
+    "RecentCaptureRunListResponse",
+    "RecentCaptureRunResponse",
     "ConfigInitResponse",
     "ConfigShowResponse",
     "DoctorCheckResponse",

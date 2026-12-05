@@ -206,6 +206,19 @@ async def test_journal_appends_and_attaches_curation_results(tmp_path: Path) -> 
     assert await journal.read(SessionId(value="other")) == []
 
 
+async def test_journal_lists_the_sessions_named_by_its_files(tmp_path: Path) -> None:
+    folder: Path = tmp_path / "journal"
+    journal = JsonlCaptureJournalAdapter(folder)
+    assert await journal.sessions() == []  # no folder yet
+
+    await journal.append(SessionId(value="s-2"), CaptureRunDto(at="t1", outcome="marked"))
+    await journal.append(SessionId(value="s-1"), CaptureRunDto(at="t2", outcome="marked"))
+    (folder / "bad name!.jsonl").write_text("", encoding="utf-8")
+    (folder / "notes.txt").write_text("", encoding="utf-8")
+
+    assert await journal.sessions() == [SessionId(value="s-1"), SessionId(value="s-2")]
+
+
 # --- worktrees (CVG-003) ---
 
 

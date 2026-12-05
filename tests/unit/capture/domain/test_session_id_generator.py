@@ -67,3 +67,18 @@ def test_the_label_is_the_digest_of_a_derived_id_else_the_short_form() -> None:
 
     assert generator.label(derived) == derived.value.rsplit("-", 1)[1]
     assert generator.label(SessionId(value="plain-session-id")) == "plain-se"
+
+
+def test_repo_of_a_derived_id_is_the_repo_it_was_derived_in() -> None:
+    generator = SessionIdGenerator()
+
+    assert generator.repo_of(generator.derive(REPO, "abc")) == REPO
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["08810673-1188-4fba-b6fb-98c66e27a023", "cli-session-1", "abc"],
+    ids=["uuid", "plain", "short"],
+)
+def test_repo_of_an_id_of_another_shape_is_none(value: str) -> None:
+    assert SessionIdGenerator().repo_of(SessionId(value=value)) is None

@@ -453,3 +453,104 @@ def test_codex_thread_id_identifies_the_session_without_any_flag(
     assert _stored_id(capsys) == first
     assert run(["capture", "status", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["result"]["enabled"] is True
+
+
+# --- runs across every session ---
+
+
+def _journal_line(state: Path, session_id: str, at: str, outcome: str, detail: str = "") -> None:
+    """One entry as the hooks write it: the session lives in the file name, not the line."""
+    folder: Path = state / "capture" / "journal"
+    folder.mkdir(parents=True, exist_ok=True)
+    entry = {"at": at, "outcome": outcome, "detail": detail, "reference": None, "session_id": ""}
+    with (folder / f"{session_id}.jsonl").open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(entry) + "\n")
+
+
+BILLING_SESSION: str = "billing-0a1b2c3d-111111111111"
+SHOP_SESSION: str = "shop-4e5f6a7b-222222222222"
+
+
+@pytest.fixture
+def journals(state: Path) -> Path:
+    _journal_line(state, BILLING_SESSION, "2026-12-05T10:00:00+00:00", "enabled", "auto, live")
+    _journal_line(state, SHOP_SESSION, "2026-12-05T11:00:00+00:00", "marked", "abc12345")
+    _journal_line(state, BILLING_SESSION, "2026-12-05T12:00:00+00:00", "handed_over", "brief")
+    return state
+
+
+def test_runs_without_any_session_lists_every_session_newest_first(
+    journals: Path, outside: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(["capture", "runs", "--json"]) == 0  # from any folder, not just a repository
+
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["scope"] == "all"
+    assert [
+        (entry["outcome"], entry["session_id"], entry["repo_id"], entry["session_label"])
+        for entry in result["runs"]
+    ] == [
+        ("handed_over", BILLING_SESSION, "billing-0a1b2c3d", "111111111111"),
+        ("marked", SHOP_SESSION, "shop-4e5f6a7b", "222222222222"),
+        ("enabled", BILLING_SESSION, "billing-0a1b2c3d", "111111111111"),
+    ]
+    assert set(result["runs"][0]) == {
+        "at",
+        "outcome",
+        "detail",
+        "reference",
+        "result",
+        "session_id",
+        "repo_id",
+        "session_label",
+    }
+
+
+def test_runs_without_any_session_honours_the_limit_and_renders_text(
+    journals: Path, repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(["capture", "runs", "--limit", "2"]) == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 2
+    assert lines[0].startswith("2026-12-05T12:00:00+00:00")
+    assert "billing" in lines[0] and "111111111111" in lines[0] and "handed_over" in lines[0]
+    assert "shop" in lines[1] and "marked" in lines[1]
+
+
+def test_runs_without_any_session_and_an_empty_journal_says_so(
+    state: Path, outside: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(["capture", "runs"]) == 0
+    assert "no capture runs journaled yet" in capsys.readouterr().out
+    assert not state.exists()  # read-only: nothing was created
+
+    assert run(["capture", "runs", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["result"] == {"scope": "all", "runs": []}
+
+
+def test_runs_without_any_session_ignores_children_with_a_warning(
+    journals: Path, outside: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(["capture", "runs", "--children", "--json"]) == 0
+
+    captured = capsys.readouterr()
+    assert len(json.loads(captured.out)["result"]["runs"]) == 3
+    assert "--children" in captured.err
+
+
+def test_runs_with_an_ambient_session_still_shows_only_that_session(
+    journals: Path,
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("NOESIS_SESSION_ID", SESSION)
+    assert run(["capture", "on", "--mode", "dry-run", "--json"]) == 0
+    stored: str = json.loads(capsys.readouterr().out)["result"]["session_id"]
+
+    assert run(["capture", "runs", "--json"]) == 0
+
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["session_id"] == stored
+    assert [entry["outcome"] for entry in result["runs"]] == ["enabled"]

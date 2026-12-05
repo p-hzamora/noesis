@@ -18,3 +18,8 @@ class ICaptureJournal(abc.ABC):
     async def read(self, session_id: SessionId) -> list[CaptureRunDto]:
         """Every entry, oldest first, with curation results attached when available."""
         ...
+
+    @abc.abstractmethod
+    async def sessions(self) -> list[SessionId]:
+        """Every session that has a journal, in a stable order."""
+        ...
