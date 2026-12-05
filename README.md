@@ -34,10 +34,15 @@ noesis integrate claude-code install --yes    # write it (a timestamped backup i
 noesis doctor
 ```
 
-Then, in a Claude Code session: "turn noesis capture on". The skill stub loads the
-version-matched guide (`noesis skills get noesis`) and runs
-`noesis capture on --session <this session>`. Commits and turn ends are captured by the
-hooks from then on; `noesis capture runs --session <id>` shows what happened.
+Installing the hooks is the opt-in: capture is on by default. The first hook of a session
+inside a git repository starts a live capture session (`capture.auto_enable`, env
+`NOESIS_CAPTURE_AUTO_ENABLE`, default true); nothing happens outside a repository, and
+`noesis capture off` keeps a session off. At each Stop and SessionEnd hook noesis compares the
+worktree HEADs with the session's baseline and records every new commit, whatever tool made it
+(see [ADR-0009](docs/adr/0009-state-based-capture.md)). `noesis capture runs --session <id>`
+shows what happened. Each hand-over runs one `claude -p` curator call; set
+`NOESIS_CAPTURE_AUTO_ENABLE=false` to opt out globally. `noesis capture on` remains for
+`--mode dry-run`, `--parent` sub-agents and forcing a session on.
 
 `noesis integrate claude-code uninstall --yes` removes every noesis hook and nothing else.
 
@@ -66,7 +71,7 @@ noesis search TEXT [--project P]            # find records and resources; --brie
 noesis remember --as knowledge|experience ...   # capture a record on purpose ([details](docs/commands/remember.md))
 noesis record revise|get ...                # revise and read records of the knowledge store
 noesis import run | file ...                # import a notes vault as proposed records (reads NOESIS_VAULT_DIR)
-noesis capture on [--session ID] [--mode live|dry-run] [--parent ID]
+noesis capture on [--session ID]   # optional: capture is on by default [--mode live|dry-run] [--parent ID]
 noesis capture off|status [--session ID]
 noesis capture runs [--session ID] [--children]
 noesis hook claude-code                     # stdin: Claude Code hook JSON (always exits 0)
