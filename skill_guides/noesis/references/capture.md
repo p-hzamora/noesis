@@ -52,8 +52,10 @@ compares the worktree HEADs with the session's baseline and records every commit
 `baseline..HEAD`, whatever tool made it (the `git commit*` PostToolUse hook is only a fast path).
 The hooks hand finished work to the curator in the background. A commit sha is provenance, not a
 key: noesis stores the subject, stat, patch-id, branch and repo, and reconciles amend, rebase,
-`reset --hard` and force-push first (`capture runs` shows the outcome). `capture off` keeps a
-session off; `capture.auto_enable` (`NOESIS_CAPTURE_AUTO_ENABLE`) false disables auto-start. A change counts
+`reset --hard` and force-push first (`capture runs` shows `history_rewritten`). A range follows
+first parents, skips merges and keeps the newest 50 commits (the outcome detail says when it was
+truncated); if git cannot answer, the baseline is held. `capture off` keeps a
+session off (even one never created); `capture.auto_enable` (`NOESIS_CAPTURE_AUTO_ENABLE`) false disables auto-start. A change counts
 when the pending commits together reach the size thresholds (`config show`, run with the
 same env file; `noesis skills get noesis --reference setup`). If `capture runs` shows `handed_over` without a result yet, the curator is
 still running.
