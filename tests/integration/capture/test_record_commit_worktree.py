@@ -15,6 +15,7 @@ from noesis.bounded_context.capture.application.handlers.commands import (
     RecordCommitHandler,
 )
 from noesis.bounded_context.capture.application.services.journaling import CaptureJournalRecorder
+from noesis.bounded_context.capture.application.services.recording import CommitRangeRecorder
 from noesis.bounded_context.capture.domain.specifications import NewCommitCandidateSpecification
 from noesis.bounded_context.capture.domain.value_objects import SessionId
 from noesis.bounded_context.capture.infrastructure.outbound.persistence import (
@@ -57,13 +58,16 @@ class _World:
         self.enable = EnableCaptureHandler(
             uow_factory=unit_of_work, clock=clock, recorder=recorder, registry=registry
         )
+        vcs = GitCliVcsReaderAdapter(repository_name=repository_name)
         self.record = RecordCommitHandler(
             uow_factory=unit_of_work,
-            vcs=GitCliVcsReaderAdapter(repository_name=repository_name),
+            vcs=vcs,
             clock=clock,
             recorder=recorder,
             registry=registry,
-            candidates=NewCommitCandidateSpecification(window_seconds=120),
+            ranges=CommitRangeRecorder(
+                vcs=vcs, candidates=NewCommitCandidateSpecification(window_seconds=120)
+            ),
         )
         self._uow: Callable[[SessionId], JsonFileCaptureUnitOfWorkAdapter] = unit_of_work
 
@@ -121,29 +125,34 @@ async def test_a_commit_in_main_is_still_recorded(world: _World) -> None:
     assert await world.pending() == [(sha, "main", str(world.main))]
 
 
-async def test_commits_in_two_worktrees_are_ambiguous_until_the_command_names_one(
+async def test_commits_in_two_worktrees_with_baselines_are_both_recorded(
     world: _World,
 ) -> None:
     await world.on()
     await world.hook(world.main)
-    commit(world.main, "main.txt")
+    main_sha = commit(world.main, "main.txt")
     wt_sha = commit(world.linked, "work.txt")
 
-    assert await world.hook(world.main) is CaptureOutcomeEnum.AMBIGUOUS_WORKTREE
-    assert await world.pending() == []
-    assert world.journal.outcomes(SESSION)[-1] == "ambiguous_worktree"
-
-    assert await world.hook(world.main, hint=world.linked) is CaptureOutcomeEnum.MARKED
-    assert [sha for sha, _, _ in await world.pending()] == [wt_sha]
+    assert await world.hook(world.main) is CaptureOutcomeEnum.MARKED
+    assert {sha for sha, _, _ in await world.pending()} == {main_sha, wt_sha}
 
 
-async def test_a_commit_older_than_the_window_is_ignored(
+async def test_a_multi_commit_range_is_recorded_oldest_first(world: _World) -> None:
+    await world.on()
+    await world.hook(world.main)
+    first = commit(world.main, "one.txt")
+    second = commit(world.main, "two.txt")
+
+    assert await world.hook(world.linked) is CaptureOutcomeEnum.MARKED
+    assert [sha for sha, _, _ in await world.pending()] == [first, second]
+
+
+async def test_a_baseline_less_commit_older_than_the_window_is_seeded_not_recorded(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await world.on()
-    await world.hook(world.main)
     monkeypatch.setenv("GIT_COMMITTER_DATE", "2001-01-01T00:00:00+00:00")
-    commit(world.linked, "old.txt")
+    commit(world.linked, "old.txt")  # no baseline yet, and outside the window
 
     assert await world.hook(world.main) is CaptureOutcomeEnum.NO_NEW_COMMIT
     assert await world.pending() == []

@@ -11,7 +11,10 @@ from pathlib import Path
 import typer
 from pydantic import ValidationError
 
-from noesis.bounded_context.capture.application.handlers.commands import RecordCommitCommand
+from noesis.bounded_context.capture.application.handlers.commands import (
+    RecordCommitCommand,
+    RecordNewCommitsCommand,
+)
 from noesis.bounded_context.capture.application.handlers.queries import ResolveSessionIdentityQuery
 from noesis.bounded_context.capture.infrastructure.inbound.claude_code import (
     CaptureCommand,
@@ -34,8 +37,17 @@ hook_app: typer.Typer = typer.Typer(
 )
 
 
-async def _dispatch(handlers: CaptureHandlers, command: CaptureCommand, cwd: Path) -> None:
-    """Resolve the session the payload's id stands for in `cwd`'s repository, then run it."""
+async def _dispatch(
+    handlers: CaptureHandlers,
+    command: CaptureCommand,
+    cwd: Path,
+    environment: Environment | None = None,
+) -> None:
+    """Resolve the session the payload's id stands for in `cwd`'s repository, then run it.
+
+    A flush (Stop, SessionEnd) is preceded by recording the commits made since the session
+    last looked, whatever tool made them; a failure of that step is logged and the flush runs.
+    """
     identity = await handlers.resolve.handle(
         ResolveSessionIdentityQuery(hint=command.session_id, cwd=cwd)
     )
@@ -43,6 +55,12 @@ async def _dispatch(handlers: CaptureHandlers, command: CaptureCommand, cwd: Pat
     if isinstance(command, RecordCommitCommand):
         await handlers.record_commit.handle(command)
     else:
+        try:
+            await handlers.record_new_commits.handle(
+                RecordNewCommitsCommand(session_id=identity.session_id, cwd=cwd)
+            )
+        except Exception as error:
+            _log_failure(environment, error)
         await handlers.flush.handle(command)
 
 
@@ -72,7 +90,7 @@ def claude_code(context: typer.Context) -> None:
         if command is None:
             return
         environment = cli_state(context).environment()
-        asyncio.run(_dispatch(build_capture(environment), command, payload.cwd))
+        asyncio.run(_dispatch(build_capture(environment), command, payload.cwd, environment))
     except json.JSONDecodeError, ValidationError:
         return  # not a payload we understand: ignore silently
     except Exception as error:

@@ -422,7 +422,7 @@ def test_a_commit_in_a_linked_worktree_is_captured_when_the_hook_reports_the_mai
     linked = add_worktree(repo, tmp_path / "repo-feature", "feat/x")
     assert run(["capture", "on", "--session", SESSION, "--mode", "dry-run", "--json"]) == 0
     capsys.readouterr()
-    sha = commit(linked, "work.txt")
+    commit(linked, "work.txt")
     payload = {
         "session_id": SESSION,
         "hook_event_name": "PostToolUse",
@@ -436,7 +436,7 @@ def test_a_commit_in_a_linked_worktree_is_captured_when_the_hook_reports_the_mai
     assert run(["capture", "runs", "--session", SESSION, "--json"]) == 0
     runs = json.loads(capsys.readouterr().out)["result"]["runs"]
     assert [entry["outcome"] for entry in runs] == ["enabled", "marked"]
-    assert sha[:8] in runs[-1]["detail"]
+    assert runs[-1]["detail"] == "1 commit(s): work.txt"
 
 
 def test_codex_thread_id_identifies_the_session_without_any_flag(

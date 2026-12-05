@@ -217,3 +217,9 @@ def test_an_old_commit_is_not_a_candidate_even_without_a_baseline() -> None:
     assert not spec.is_satisfied_by(
         HeadCandidate(head=_head(age=500), baseline_sha=None, now=START)
     )
+
+
+def test_an_old_commit_is_a_candidate_when_there_is_a_baseline() -> None:
+    spec = NewCommitCandidateSpecification(window_seconds=120)
+
+    assert spec.is_satisfied_by(HeadCandidate(head=_head(age=5000), baseline_sha="a", now=START))

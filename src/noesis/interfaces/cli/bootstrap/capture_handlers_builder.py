@@ -10,6 +10,7 @@ from noesis.bounded_context.capture.application.handlers.commands import (
     EnableCaptureHandler,
     FlushCaptureHandler,
     RecordCommitHandler,
+    RecordNewCommitsHandler,
 )
 from noesis.bounded_context.capture.application.handlers.queries import (
     GetCaptureStatusHandler,
@@ -22,6 +23,7 @@ from noesis.bounded_context.capture.application.services.journaling import Captu
 from noesis.bounded_context.capture.application.services.publishing import (
     WorkBriefPublisherResolver,
 )
+from noesis.bounded_context.capture.application.services.recording import CommitRangeRecorder
 from noesis.bounded_context.capture.domain.services import SessionIdGenerator
 from noesis.bounded_context.capture.domain.specifications import (
     NewCommitCandidateSpecification,
@@ -74,6 +76,7 @@ class CaptureHandlers:
         enable: Switch capture on.
         disable: Switch capture off.
         record_commit: Record a finished commit.
+        record_new_commits: Record every commit made since the session last looked.
         flush: Hand pending work over when ready.
         status: Session status.
         runs: Session journal.
@@ -83,6 +86,7 @@ class CaptureHandlers:
     enable: EnableCaptureHandler
     disable: DisableCaptureHandler
     record_commit: RecordCommitHandler
+    record_new_commits: RecordNewCommitsHandler
     flush: FlushCaptureHandler
     status: GetCaptureStatusHandler
     runs: ListCaptureRunsHandler
@@ -159,6 +163,9 @@ def build_capture(environment: Environment) -> CaptureHandlers:
             CaptureModeEnum.DRY_RUN: DryRunWorkBriefPublisherAdapter(files=files, clock=clock),
         }
     )
+    ranges = CommitRangeRecorder(
+        vcs=vcs, candidates=NewCommitCandidateSpecification(NEW_COMMIT_WINDOW_SECONDS)
+    )
     return CaptureHandlers(
         enable=EnableCaptureHandler(
             uow_factory=unit_of_work, clock=clock, recorder=recorder, registry=registry
@@ -170,7 +177,15 @@ def build_capture(environment: Environment) -> CaptureHandlers:
             clock=clock,
             recorder=recorder,
             registry=registry,
-            candidates=NewCommitCandidateSpecification(NEW_COMMIT_WINDOW_SECONDS),
+            ranges=ranges,
+        ),
+        record_new_commits=RecordNewCommitsHandler(
+            uow_factory=unit_of_work,
+            vcs=vcs,
+            clock=clock,
+            recorder=recorder,
+            registry=registry,
+            ranges=ranges,
         ),
         flush=FlushCaptureHandler(
             uow_factory=unit_of_work,

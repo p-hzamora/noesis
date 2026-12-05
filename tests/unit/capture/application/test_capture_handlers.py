@@ -35,6 +35,8 @@ from noesis.bounded_context.capture.application.handlers.commands import (
     FlushCaptureHandler,
     RecordCommitCommand,
     RecordCommitHandler,
+    RecordNewCommitsCommand,
+    RecordNewCommitsHandler,
 )
 from noesis.bounded_context.capture.application.handlers.queries import (
     GetCaptureStatusHandler,
@@ -46,6 +48,7 @@ from noesis.bounded_context.capture.application.services.journaling import Captu
 from noesis.bounded_context.capture.application.services.publishing import (
     WorkBriefPublisherResolver,
 )
+from noesis.bounded_context.capture.application.services.recording import CommitRangeRecorder
 from noesis.bounded_context.capture.domain.specifications import (
     NewCommitCandidateSpecification,
     OutsideDebounceSpecification,
@@ -83,13 +86,24 @@ class _World:
         self.disable = DisableCaptureHandler(
             uow_factory=unit_of_work, clock=self.clock, recorder=recorder
         )
+        ranges = CommitRangeRecorder(
+            vcs=self.vcs, candidates=NewCommitCandidateSpecification(window_seconds=120)
+        )
+        self.record_new = RecordNewCommitsHandler(
+            uow_factory=unit_of_work,
+            vcs=self.vcs,
+            clock=self.clock,
+            recorder=recorder,
+            registry=self.registry,
+            ranges=ranges,
+        )
         self.record = RecordCommitHandler(
             uow_factory=unit_of_work,
             vcs=self.vcs,
             clock=self.clock,
             recorder=recorder,
             registry=self.registry,
-            candidates=NewCommitCandidateSpecification(window_seconds=120),
+            ranges=ranges,
         )
         self.flush = FlushCaptureHandler(
             uow_factory=unit_of_work,
@@ -129,6 +143,10 @@ class _World:
     async def hook(self, hint: Path | None = None) -> CaptureOutcomeEnum:
         command = RecordCommitCommand(session_id=SESSION, cwd=REPO, worktree_hint=hint)
         return (await self.record.handle(command)).outcome
+
+    async def sweep(self) -> CaptureOutcomeEnum:
+        command = RecordNewCommitsCommand(session_id=SESSION, cwd=REPO)
+        return (await self.record_new.handle(command)).outcome
 
     async def stop(self, *, final: bool = False) -> CaptureOutcomeEnum:
         command = FlushCaptureCommand(
@@ -639,3 +657,136 @@ async def test_a_journal_entry_written_with_the_old_already_pending_outcome_is_s
     runs = await world.runs.handle(ListCaptureRunsQuery(session_id=SESSION))
 
     assert [run.outcome for run in runs.runs] == ["enabled", "already_pending"]
+
+
+# --- recording a range, whatever the tool (state-based capture) ---
+
+
+def _shas(world: _World) -> list[str]:
+    return [commit.sha for commit in world.repository.stored[SESSION].pending]
+
+
+async def test_the_post_tool_use_path_records_the_whole_range_oldest_first() -> None:
+    world = _World()
+    await world.on()
+    await world.commit("a" * 40)  # seeds the baseline and records a
+    world.vcs.set_head("b" * 40)
+    world.vcs.set_head("c" * 40)
+
+    assert await world.hook() is CaptureOutcomeEnum.MARKED
+
+    assert _shas(world) == ["a" * 40, "b" * 40, "c" * 40]
+    assert world.repository.stored[SESSION].observed_heads[str(REPO)] == "c" * 40
+
+
+async def test_a_stop_hours_after_the_commit_still_records_it_with_a_baseline() -> None:
+    world = _World()
+    await world.on()
+    await world.commit("a" * 40)
+    world.vcs.set_head("b" * 40, at=START - timedelta(hours=5))
+
+    assert await world.sweep() is CaptureOutcomeEnum.MARKED
+
+    assert _shas(world) == ["a" * 40, "b" * 40]
+
+
+async def test_a_sweep_without_a_baseline_records_head_inside_the_window() -> None:
+    world = _World()
+    await world.on()
+    world.vcs.set_head("a" * 40, at=START - timedelta(seconds=30), subject="feat: fresh")
+
+    assert await world.sweep() is CaptureOutcomeEnum.MARKED
+
+    assert _shas(world) == ["a" * 40]
+    assert world.journal.entries[SESSION][-1].detail == "1 commit(s): feat: fresh"
+
+
+async def test_a_sweep_without_a_baseline_outside_the_window_seeds_and_records_nothing() -> None:
+    world = _World()
+    await world.on()
+    world.vcs.set_head("a" * 40, at=START - timedelta(days=3))
+
+    assert await world.sweep() is CaptureOutcomeEnum.NO_NEW_COMMIT
+
+    session = world.repository.stored[SESSION]
+    assert session.pending == ()
+    assert session.observed_heads == {str(REPO): "a" * 40}
+    assert world.journal.outcomes() == ["enabled"]  # nothing new at a Stop is not journaled
+
+
+async def test_two_worktrees_with_baselines_are_both_recorded_without_a_hint() -> None:
+    world = _World()
+    await world.on()
+    world.vcs.set_head("a" * 40, path=REPO, at=START - timedelta(days=3))
+    world.vcs.set_head("b" * 40, path=WORKTREE, branch="feat/x", at=START - timedelta(days=3))
+    await world.sweep()  # seeds both baselines
+    world.vcs.set_head("c" * 40, path=REPO)
+    world.vcs.set_head("d" * 40, path=WORKTREE, branch="feat/x")
+
+    assert await world.sweep() is CaptureOutcomeEnum.MARKED
+
+    assert sorted(_shas(world)) == ["c" * 40, "d" * 40]
+
+
+async def test_two_baseline_less_candidates_are_ambiguous_and_hold_the_baseline() -> None:
+    world = _World()
+    await world.on()
+    world.vcs.set_head("a" * 40, path=REPO, at=START)
+    world.vcs.set_head("b" * 40, path=WORKTREE, branch="feat/x", at=START)
+
+    assert await world.sweep() is CaptureOutcomeEnum.AMBIGUOUS_WORKTREE
+
+    session = world.repository.stored.get(SESSION)
+    assert session is not None
+    assert session.pending == ()
+    assert session.observed_heads == {}
+
+
+async def test_the_same_sha_twice_is_recorded_once() -> None:
+    world = _World()
+    await world.on()
+    assert await world.commit("a" * 40) is CaptureOutcomeEnum.MARKED
+    world.vcs.set_head("a" * 40, path=WORKTREE, branch="feat/x")  # a new worktree, same commit
+
+    assert await world.sweep() is CaptureOutcomeEnum.ALREADY_PENDING
+
+    assert _shas(world) == ["a" * 40]
+
+
+async def test_a_commit_already_pending_is_not_added_again_by_the_range() -> None:
+    world = _World()
+    await world.on()
+    await world.commit("a" * 40)
+    world.repository.stored[SESSION].observed_heads = {}  # the baseline was lost
+    world.vcs.set_head("a" * 40, at=START)
+
+    assert await world.sweep() is CaptureOutcomeEnum.ALREADY_PENDING
+    assert _shas(world) == ["a" * 40]
+
+
+async def test_a_head_that_is_not_a_descendant_of_the_baseline_moves_the_baseline_only() -> None:
+    world = _World()
+    await world.on()
+    await world.commit("a" * 40)
+    world.vcs.history[str(REPO)] = []  # history was rewritten: the baseline is unknown
+    world.vcs.set_head("z" * 40)
+
+    assert await world.sweep() is CaptureOutcomeEnum.NO_NEW_COMMIT
+
+    session = world.repository.stored[SESSION]
+    assert _shas(world) == ["a" * 40]
+    assert session.observed_heads[str(REPO)] == "z" * 40
+
+
+async def test_a_sweep_is_not_opted_in_for_a_session_that_is_off() -> None:
+    world = _World()
+
+    assert await world.sweep() is CaptureOutcomeEnum.NOT_OPTED_IN
+
+
+async def test_a_sweep_outside_a_repository_is_not_in_repo() -> None:
+    world = _World()
+    await world.on()
+    world.vcs.location = None
+
+    assert await world.sweep() is CaptureOutcomeEnum.NOT_IN_REPO

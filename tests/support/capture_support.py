@@ -130,6 +130,7 @@ class FakeVcs(IVcsReader):
         )
         self.heads: dict[str, WorktreeHead] = {}
         self.commits: dict[str, CommitRecord] = {}
+        self.history: dict[str, list[CommitRecord]] = {}
         self.set_head()
 
     def set_head(
@@ -141,12 +142,20 @@ class FakeVcs(IVcsReader):
         at: datetime = START,
         files: int = 2,
         lines: int = 25,
+        subject: str = "feat: x",
     ) -> None:
-        """Move the HEAD of the worktree at `path` to a commit of the given size."""
+        """Move the HEAD of the worktree at `path` to a commit of the given size.
+
+        Each move extends the worktree's linear history, so a later HEAD descends from earlier ones.
+        """
         self.heads[str(path)] = WorktreeHead(
             path=str(path), sha=sha, branch=branch, committed_at=at
         )
-        self.commits[str(path)] = a_commit(sha, files=files, lines=lines)
+        record = a_commit(sha, files=files, lines=lines, subject=subject)
+        self.commits[str(path)] = record
+        line = self.history.setdefault(str(path), [])
+        if not line or line[-1].sha != sha:
+            line.append(record)
 
     async def common_dir(self, cwd: Path) -> RepositoryLocationDto | None:
         return self.location
@@ -164,10 +173,16 @@ class FakeVcs(IVcsReader):
         return [f"{sha[:8]} | 3 +++" for sha in shas][:limit]
 
     async def commits_since(self, root: Path, baseline_sha: str | None) -> list[CommitRecord]:
-        return []
+        shas = [commit.sha for commit in self.history.get(str(root), [])]
+        if baseline_sha not in shas:
+            return []
+        return self.history[str(root)][shas.index(baseline_sha) + 1 :]
 
     async def is_ancestor(self, root: Path, ancestor: str, descendant: str) -> bool:
-        return ancestor == descendant
+        shas = [commit.sha for commit in self.history.get(str(root), [])]
+        if ancestor not in shas or descendant not in shas:
+            return False
+        return shas.index(ancestor) <= shas.index(descendant)
 
     async def reachable(self, root: Path, shas: Sequence[str]) -> set[str]:
         return set(shas)
