@@ -13,8 +13,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   a session inside a git repository creates a live session (`capture.auto_enable`, env
   `NOESIS_CAPTURE_AUTO_ENABLE`, default true; `capture off` keeps a session off). At each
   Stop/SessionEnd hook noesis records every commit in `baseline..HEAD`, whatever tool created it;
-  the `git commit*` hook is only a fast path. Commits are stored with subject, stat, patch-id,
-  branch and repo, and history rewrites are reconciled (see ADR-0009). `capture on` remains for
+  the `git commit*` hook is only a fast path. Ranges follow first parents, skip merges and cap at 50 commits. Commits are
+  stored with subject, stat, patch-id, branch and repo; history rewrites are reconciled first and
+  journaled as `history_rewritten`, and a baseline git cannot resolve is held. `capture off` on a
+  new session persists a disabled one. Provenance resolution (`reachable | rewritten | gone`) is a
+  documented follow-up (see ADR-0009). `capture on` remains for
   `--mode dry-run`, `--parent` and forcing a session on.
 - `install.sh` installs with uv only, on Python 3.14 (`>=3.14` picked 3.15, where `noesis[semantic]`
   has no onnxruntime wheels). When uv is not on `PATH` it says so and downloads a private copy into
