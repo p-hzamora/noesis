@@ -11,7 +11,7 @@ flowchart TD
     uh --> reg
     sh --> reg
     reg --> file[("~/.claude/settings.json<br/>or CLAUDE_CONFIG_DIR")]
-    reg --> plan["plan: diff of only noesis entries<br/>PostToolUse(git commit), Stop, SessionEnd"]
+    reg --> plan["plan: diff of only noesis entries<br/>Stop, SessionEnd, and the optional PostToolUse(git commit) fast path"]
     plan --> yes{"--yes given?"}
     yes -->|no| preview["preview diff, nothing written"]
     yes -->|yes| write["timestamped backup, then write"]
@@ -19,5 +19,8 @@ flowchart TD
     write --> resp
     sh --> resp
 ```
+
+Installing the hooks is the opt-in: once they are registered, capture starts on the first hook of a
+session inside a git repository ([ADR-0009](../adr/0009-state-based-capture.md)).
 
 Back to [workflows](README.md).
