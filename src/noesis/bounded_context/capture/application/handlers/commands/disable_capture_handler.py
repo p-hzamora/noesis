@@ -26,7 +26,7 @@ class DisableCaptureCommand(FrozenObject):
 
 
 class DisableCaptureHandler(IHandler[DisableCaptureCommand, CaptureStatusDto]):
-    """Switches the session off; a session that was never on stays absent."""
+    """Switches the session off; a session never created is created switched off, so it stays off."""
 
     def __init__(
         self, *, uow_factory: UnitOfWorkFactory, clock: IClock, recorder: CaptureJournalRecorder
@@ -40,12 +40,11 @@ class DisableCaptureHandler(IHandler[DisableCaptureCommand, CaptureStatusDto]):
         session_id = SessionId(value=action.session_id)
         async with self._uow_factory(session_id) as uow:
             session: CaptureSession | None = await uow.sessions.get(session_id)
-            if session is not None:
-                session.disable(now=self._clock.now())
-                await uow.sessions.save(session)
-                await uow.commit()
-        if session is not None:
-            await self._recorder.record(
-                CaptureOutcomeDto(session_id=session_id.value, outcome=CaptureOutcomeEnum.DISABLED)
-            )
+            session = session or CaptureSession.create(session_id, now=self._clock.now())
+            session.disable(now=self._clock.now())
+            await uow.sessions.save(session)
+            await uow.commit()
+        await self._recorder.record(
+            CaptureOutcomeDto(session_id=session_id.value, outcome=CaptureOutcomeEnum.DISABLED)
+        )
         return CaptureSessionAssembler.to_dto(session, session_id)

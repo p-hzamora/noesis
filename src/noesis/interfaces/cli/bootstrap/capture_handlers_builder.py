@@ -20,6 +20,7 @@ from noesis.bounded_context.capture.application.handlers.queries import (
 from noesis.bounded_context.capture.application.ports.uow import ICaptureUnitOfWork
 from noesis.bounded_context.capture.application.services.identity import SessionIdentityResolver
 from noesis.bounded_context.capture.application.services.journaling import CaptureJournalRecorder
+from noesis.bounded_context.capture.application.services.provisioning import SessionProvisioner
 from noesis.bounded_context.capture.application.services.publishing import (
     WorkBriefPublisherResolver,
 )
@@ -166,6 +167,7 @@ def build_capture(environment: Environment) -> CaptureHandlers:
     ranges = CommitRangeRecorder(
         vcs=vcs, candidates=NewCommitCandidateSpecification(NEW_COMMIT_WINDOW_SECONDS)
     )
+    provisioner = SessionProvisioner(auto_enable=environment.capture.auto_enable, clock=clock)
     return CaptureHandlers(
         enable=EnableCaptureHandler(
             uow_factory=unit_of_work, clock=clock, recorder=recorder, registry=registry
@@ -178,6 +180,7 @@ def build_capture(environment: Environment) -> CaptureHandlers:
             recorder=recorder,
             registry=registry,
             ranges=ranges,
+            provisioner=provisioner,
         ),
         record_new_commits=RecordNewCommitsHandler(
             uow_factory=unit_of_work,
@@ -186,6 +189,7 @@ def build_capture(environment: Environment) -> CaptureHandlers:
             recorder=recorder,
             registry=registry,
             ranges=ranges,
+            provisioner=provisioner,
         ),
         flush=FlushCaptureHandler(
             uow_factory=unit_of_work,

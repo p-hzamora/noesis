@@ -22,6 +22,7 @@ from noesis.bounded_context.capture.application.ports.vcs import MAX_RANGE_COMMI
 from noesis.bounded_context.capture.application.services.journaling import (
     CaptureJournalRecorder,
 )
+from noesis.bounded_context.capture.application.services.provisioning import SessionProvisioner
 from noesis.bounded_context.capture.application.services.recording import CommitRangeRecorder
 from noesis.bounded_context.capture.domain.entities import CaptureSession
 from noesis.bounded_context.capture.domain.specifications import (
@@ -170,6 +171,7 @@ async def test_record_new_commits_follows_an_amend_and_a_rebase_in_a_real_reposi
         recorder=CaptureJournalRecorder(journal=journal, clock=clock, trace=False),
         registry=RecordingRepoRegistry(),
         ranges=CommitRangeRecorder(vcs=vcs, candidates=NewCommitCandidateSpecification()),
+        provisioner=SessionProvisioner(auto_enable=False, clock=clock),
     )
     session_id = SessionId(value="s1")
     session = CaptureSession.create(session_id, now=clock.now())

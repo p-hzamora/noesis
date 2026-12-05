@@ -15,6 +15,7 @@ from noesis.bounded_context.capture.application.handlers.commands import (
     RecordCommitHandler,
 )
 from noesis.bounded_context.capture.application.services.journaling import CaptureJournalRecorder
+from noesis.bounded_context.capture.application.services.provisioning import SessionProvisioner
 from noesis.bounded_context.capture.application.services.recording import CommitRangeRecorder
 from noesis.bounded_context.capture.domain.specifications import NewCommitCandidateSpecification
 from noesis.bounded_context.capture.domain.value_objects import SessionId
@@ -68,6 +69,7 @@ class _World:
             ranges=CommitRangeRecorder(
                 vcs=vcs, candidates=NewCommitCandidateSpecification(window_seconds=120)
             ),
+            provisioner=SessionProvisioner(auto_enable=False, clock=clock),
         )
         self._uow: Callable[[SessionId], JsonFileCaptureUnitOfWorkAdapter] = unit_of_work
 

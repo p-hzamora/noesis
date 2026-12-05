@@ -45,6 +45,7 @@ from noesis.bounded_context.capture.application.handlers.queries import (
     ListCaptureRunsQuery,
 )
 from noesis.bounded_context.capture.application.services.journaling import CaptureJournalRecorder
+from noesis.bounded_context.capture.application.services.provisioning import SessionProvisioner
 from noesis.bounded_context.capture.application.services.publishing import (
     WorkBriefPublisherResolver,
 )
@@ -62,7 +63,13 @@ pytestmark = pytest.mark.unit
 
 class _World:
     def __init__(
-        self, *, trace: bool = False, min_files: int = 2, min_lines: int = 20, fail: bool = False
+        self,
+        *,
+        trace: bool = False,
+        auto_enable: bool = False,
+        min_files: int = 2,
+        min_lines: int = 20,
+        fail: bool = False,
     ) -> None:
         self.repository = InMemoryCaptureSessionRepository()
         self.clock = FixedClock(START)
@@ -89,6 +96,7 @@ class _World:
         ranges = CommitRangeRecorder(
             vcs=self.vcs, candidates=NewCommitCandidateSpecification(window_seconds=120)
         )
+        provisioner = SessionProvisioner(auto_enable=auto_enable, clock=self.clock)
         self.record_new = RecordNewCommitsHandler(
             uow_factory=unit_of_work,
             vcs=self.vcs,
@@ -96,6 +104,7 @@ class _World:
             recorder=recorder,
             registry=self.registry,
             ranges=ranges,
+            provisioner=provisioner,
         )
         self.record = RecordCommitHandler(
             uow_factory=unit_of_work,
@@ -104,6 +113,7 @@ class _World:
             recorder=recorder,
             registry=self.registry,
             ranges=ranges,
+            provisioner=provisioner,
         )
         self.flush = FlushCaptureHandler(
             uow_factory=unit_of_work,
@@ -957,3 +967,59 @@ async def test_the_brief_carries_captured_stat_and_patch_ids_and_reads_no_stat_f
 async def _commit_and_hook(world: _World, sha: str, patch_id: str) -> None:
     world.vcs.set_head(sha, patch_id=patch_id)
     await world.hook()
+
+
+# --- auto-enable ---
+
+
+async def test_auto_enable_creates_a_live_session_records_and_journals_enabled_auto() -> None:
+    world = _World(auto_enable=True)
+
+    assert await world.commit() is CaptureOutcomeEnum.MARKED
+
+    status = await world.status.handle(GetCaptureStatusQuery(session_id=SESSION))
+    assert (status.enabled, status.mode, status.pending_commits) == (True, "live", 1)
+    assert world.journal.outcomes() == ["enabled", "marked"]
+    assert world.journal.entries[SESSION][0].detail == "auto, live"
+
+
+async def test_auto_enable_also_applies_to_the_stop_sweep() -> None:
+    world = _World(auto_enable=True)
+    world.vcs.set_head("a" * 40, at=world.clock.now())
+
+    assert await world.sweep() is CaptureOutcomeEnum.MARKED
+    assert world.journal.outcomes()[0] == "enabled"
+
+
+async def test_auto_enable_off_leaves_an_unknown_session_not_opted_in_and_creates_nothing() -> None:
+    world = _World(auto_enable=False)
+
+    assert await world.commit() is CaptureOutcomeEnum.NOT_OPTED_IN
+    assert await world.sweep() is CaptureOutcomeEnum.NOT_OPTED_IN
+    assert world.repository.stored == {}
+    assert world.journal.outcomes() == []
+
+
+async def test_auto_enable_outside_a_repository_creates_nothing() -> None:
+    world = _World(auto_enable=True)
+    world.vcs.location = None
+
+    assert await world.commit() is CaptureOutcomeEnum.NOT_IN_REPO
+    assert await world.sweep() is CaptureOutcomeEnum.NOT_IN_REPO
+    assert world.repository.stored == {}
+
+
+async def test_a_session_switched_off_explicitly_stays_off_despite_auto_enable() -> None:
+    world = _World(auto_enable=True)
+    await world.on()
+    await world.disable.handle(DisableCaptureCommand(session_id=SESSION))
+
+    assert await world.commit() is CaptureOutcomeEnum.NOT_OPTED_IN
+
+
+async def test_capture_off_on_a_never_created_session_persists_it_switched_off() -> None:
+    world = _World(auto_enable=True)
+    await world.disable.handle(DisableCaptureCommand(session_id=SESSION))
+
+    assert world.repository.stored[SESSION].enabled is False
+    assert await world.commit() is CaptureOutcomeEnum.NOT_OPTED_IN
