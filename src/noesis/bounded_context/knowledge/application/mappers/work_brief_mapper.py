@@ -20,7 +20,13 @@ class WorkBriefMapper:
             repository=contract.repository,
             head=contract.head,
             commits=tuple(
-                CommitRef(sha=commit.sha, subject=commit.subject) for commit in contract.commits
+                CommitRef(
+                    sha=commit.sha,
+                    subject=commit.subject,
+                    patch_id=commit.patch_id,
+                    branch=commit.branch,
+                )
+                for commit in contract.commits
             ),
             diff_stat=contract.diff_stat,
             goal=contract.goal,

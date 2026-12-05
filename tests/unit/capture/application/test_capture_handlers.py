@@ -945,6 +945,8 @@ async def test_the_brief_carries_captured_stat_and_patch_ids_and_reads_no_stat_f
 
     brief = world.live.briefs[0]
     assert [commit.patch_id for commit in brief.commits] == ["pa", "pb"]
+    assert [commit.branch for commit in brief.commits] == [brief.branch, brief.branch]
+    assert brief.branch
     assert brief.diff_stat == (
         *lines,
         *(f"g{i}.py | 1 +" for i in range(5)),

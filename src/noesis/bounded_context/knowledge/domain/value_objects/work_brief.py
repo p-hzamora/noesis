@@ -26,10 +26,15 @@ class CommitRef(ValueObject):
     Attributes:
         sha: Full commit hash.
         subject: First line of the commit message.
+        patch_id: Stable git patch id (empty when unknown). Provenance only: it is not part of
+            the submission key.
+        branch: Branch the commit was made on (empty when unknown). Provenance only.
     """
 
     sha: str
     subject: str
+    patch_id: str = ""
+    branch: str = ""
 
 
 class WorkBrief(ValueObject):

@@ -193,3 +193,47 @@ def test_the_prompt_lists_subtypes_the_brief_and_related_records_without_ownersh
         brief, [], DEFAULT_CURATION_SUBTYPES
     )
     assert "ownership" not in RelatedRecordDto.model_fields
+
+
+def test_the_mapper_copies_patch_id_and_branch_of_each_commit() -> None:
+    from noesis.shared_kernel.contracts import CommitRefContract
+
+    contract = brief_contract().model_copy(
+        update={
+            "commits": (
+                CommitRefContract(sha=SHA1, subject="a", patch_id="p" * 40, branch="feat/x"),
+                CommitRefContract(sha=SHA2, subject="b"),
+            )
+        }
+    )
+
+    commits = WorkBriefMapper.to_domain(contract).commits
+
+    assert (commits[0].patch_id, commits[0].branch) == ("p" * 40, "feat/x")
+    assert (commits[1].patch_id, commits[1].branch) == ("", "")
+
+
+def test_an_old_brief_json_without_patch_id_or_branch_still_parses_and_a_new_one_keeps_them() -> (
+    None
+):
+    from noesis.shared_kernel.contracts import WorkBriefContract
+
+    base = {
+        "session_id": "s",
+        "repository": "r",
+        "repository_path": "/r",
+        "branch": "main",
+        "head": SHA1,
+    }
+    old = WorkBriefContract.model_validate_json(
+        json.dumps({**base, "commits": [{"sha": SHA1, "subject": "a"}]})
+    )
+    new = WorkBriefContract.model_validate_json(
+        json.dumps(
+            {**base, "commits": [{"sha": SHA1, "subject": "a", "patch_id": "p", "branch": "b"}]}
+        )
+    )
+
+    assert (old.commits[0].patch_id, old.commits[0].branch) == ("", "")
+    assert (new.commits[0].patch_id, new.commits[0].branch) == ("p", "b")
+    assert old.contract_version == new.contract_version == 1

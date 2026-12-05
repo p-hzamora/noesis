@@ -198,3 +198,15 @@ def test_the_default_subtypes_are_the_q003_sets() -> None:
         "glossary",
     }
     assert DEFAULT_CURATION_SUBTYPES.experience == {"observation", "outcome", "failure"}
+
+
+def test_provenance_fields_of_a_commit_do_not_change_the_submission_key() -> None:
+    plain = a_brief()
+    rich = a_brief(
+        commits=(
+            CommitRef(sha=SHA1, subject="add parser", patch_id="p" * 40, branch="feat/x"),
+            CommitRef(sha=SHA2, subject="fix", patch_id="q" * 40, branch="feat/x"),
+        )
+    )
+
+    assert rich.submission_key() == plain.submission_key()

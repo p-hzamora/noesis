@@ -20,11 +20,14 @@ class CommitRefContract(FrozenObject):
         subject: First line of the commit message.
         patch_id: Stable git patch id of the change, which survives amend and rebase (empty when
             unknown, for instance on a brief from an older Capture).
+        branch: Branch the commit was made on (empty when unknown, as on a brief from an older
+            Capture).
     """
 
     sha: str
     subject: str
     patch_id: str = ""
+    branch: str = ""
 
 
 class WorkBriefContract(FrozenObject):

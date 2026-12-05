@@ -155,7 +155,12 @@ class FlushCaptureHandler(IHandler[FlushCaptureCommand, CaptureOutcomeDto]):
             branch=branch,
             head=shas[-1],
             commits=tuple(
-                CommitRefContract(sha=c.sha, subject=c.subject, patch_id=c.patch_id or "")
+                CommitRefContract(
+                    sha=c.sha,
+                    subject=c.subject,
+                    patch_id=c.patch_id or "",
+                    branch=c.branch or branch,
+                )
                 for c in session.pending
             ),
             diff_stat=tuple(diff_stat[:MAX_STAT_LINES]),
