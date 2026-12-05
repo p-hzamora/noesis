@@ -103,14 +103,16 @@ The session id: in Claude Code pass `${CLAUDE_SESSION_ID}`; in Codex leave `--se
 commands. Generated or blank ids, sub-agents (`--parent`), worktrees, hooks and thresholds:
 `noesis skills get noesis --reference capture`.
 
-After `capture on`, always verify before you report success:
+After `capture on` (or whenever the user asks whether capture is working), always verify before you report success:
 
 1. Run `capture status` with the same `--env-file` (or none, if you used none).
 2. Check that `result.enabled` is `true`. If it is not, say that capture is not on and
-   stop. Do not tell the user that capture is on.
+   stop (it is off after `capture off`, outside a git repository, or when `capture.auto_enable`
+   is false and no hook or `capture on` has started the session). Do not tell the user that
+   capture is on.
 3. Check `result.generated` of the `capture on` call you made (every capture command has the
    field; `status` reports `false` because it never generates one). If it is `true`, the id was
-   invented, no hook can match it, and capture will not happen: say so, then run `capture on`
+   invented, so no hook can match it and this session is not the one the hooks capture: say so, then run `capture on`
    again with the agent's own `--session`. Do not tell the user that capture is on.
 4. Tell the user which env file and state dir were used. `capture on` and
    `capture status` include them as `env_file` and `state_dir`.
