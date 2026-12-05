@@ -163,6 +163,18 @@ class FakeVcs(IVcsReader):
     async def stat_lines(self, root: Path, shas: Sequence[str], *, limit: int) -> list[str]:
         return [f"{sha[:8]} | 3 +++" for sha in shas][:limit]
 
+    async def commits_since(self, root: Path, baseline_sha: str | None) -> list[CommitRecord]:
+        return []
+
+    async def is_ancestor(self, root: Path, ancestor: str, descendant: str) -> bool:
+        return ancestor == descendant
+
+    async def reachable(self, root: Path, shas: Sequence[str]) -> set[str]:
+        return set(shas)
+
+    async def patch_ids(self, root: Path, shas: Sequence[str]) -> dict[str, str]:
+        return {}
+
 
 class FakeIdentitySource(ISessionIdentitySource):
     """An ambient id the test sets and a counter for fresh ones."""
