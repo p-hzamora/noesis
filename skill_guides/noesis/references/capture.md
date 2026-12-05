@@ -10,15 +10,18 @@ capture command is that stored id; passing it back as `--session` is stable.
 - Codex: leave `--session` out. noesis reads the Codex thread id (`CODEX_THREAD_ID`, then
   `CODEX_SESSION_ID`), which stays the same after `codex resume`, so every command finds the
   same session.
+- Capture is on by default once the hooks are installed: the first hook of a session inside a git
+  repository starts a live session (`capture.auto_enable`), so `capture on` is optional (dry-run,
+  `--parent`, forcing a session on).
 - A harness with no session id of its own: leave `--session` out of `capture on`. If
   `NOESIS_SESSION_ID` is exported noesis uses it; otherwise it starts a fresh session and prints
   its id in `result.session_id`. Pass that id as `--session` to every later command (`status`,
   `runs`, `off`); without one they fail with `CAPTURE_202_SESSION_ID_MISSING` (exit 2).
 - `result.generated` is `true` when noesis had to choose the id itself (nothing was given and
   nothing was in the environment); it also prints a `warning:` on stderr. No hook can match a
-  generated id, because the hooks only know the agent's own session id: the session would never
-  be captured. Do not report success; run `capture on --session <the agent's session id>`
-  instead (in Claude Code: `${CLAUDE_SESSION_ID}`). Use a generated id only on a harness that
+  generated id, because the hooks only know the agent's own session id: that session would stay
+  idle, and the hooks would auto-start their own. Do not report success; run
+  `capture on --session <the agent's session id>` instead (in Claude Code: `${CLAUDE_SESSION_ID}`). Use a generated id only on a harness that
   gives hooks nothing to match, and say so to the user.
 - A blank value is never an id. `--session ""` or `--session "  "` (and a blank `--parent`)
   fails with `INTERFACE_003_BLANK_SESSION_ID` (exit 2) before anything is read or written; it is
@@ -33,7 +36,7 @@ capture command is that stored id; passing it back as `--session` is stable.
   keeps its own pending commits, inherits the parent's mode, and is never given the parent's
   id. `capture runs --session <PARENT_SESSION_ID> --children --json` merges its runs in; each
   run carries its `session_id`. The parent must be switched on (`CAPTURE_201_SESSION_NOT_FOUND`,
-  exit 1, if not), must not be blank, and must not be the sub-agent's own session
+  exit 1, if not; the parent's first hook normally starts it), must not be blank, and must not be the sub-agent's own session
   (`INTERFACE_004_SELF_PARENT_SESSION`, exit 2); the harness' own id is never used as the parent.
 - After upgrading from a noesis that derived ids differently, run `capture on` again in each
   session you want captured; sessions switched on by the older version are not found under the
