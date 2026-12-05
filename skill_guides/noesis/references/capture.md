@@ -44,8 +44,13 @@ Details: `noesis skills get noesis --reference worktrees`.
 
 ## After capture is on
 
-Once on, nothing else is needed. After each `git commit` and at the end of each turn, the
-Claude Code hooks hand finished work to the curator in the background. A change counts
+Capture is on by default, so nothing else is needed. At each Stop and SessionEnd hook noesis
+compares the worktree HEADs with the session's baseline and records every commit in
+`baseline..HEAD`, whatever tool made it (the `git commit*` PostToolUse hook is only a fast path).
+The hooks hand finished work to the curator in the background. A commit sha is provenance, not a
+key: noesis stores the subject, stat, patch-id, branch and repo, and reconciles amend, rebase,
+`reset --hard` and force-push first (`capture runs` shows the outcome). `capture off` keeps a
+session off; `capture.auto_enable` (`NOESIS_CAPTURE_AUTO_ENABLE`) false disables auto-start. A change counts
 when the pending commits together reach the size thresholds (`config show`, run with the
 same env file; `noesis skills get noesis --reference setup`). If `capture runs` shows `handed_over` without a result yet, the curator is
 still running.

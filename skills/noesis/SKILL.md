@@ -1,7 +1,7 @@
 ---
 name: noesis
 description: Capture finished work into the knowledge store, remember knowledge directly with `noesis remember`, search past decisions and gotchas with `noesis search`, import a notes vault, and manage failed curations with the `noesis` CLI.
-when_to_use: Use when the user asks to remember work or knowledge, turn capture on or off, check what was captured, search past decisions and gotchas, import a vault, or retry a parked curation.
+when_to_use: Use when the user asks to remember work or knowledge, turn capture off or on, check what was captured, search past decisions and gotchas, import a vault, or retry a parked curation.
 argument-hint: "[capture on|off|status|runs | curate apply|parked|retry | remember | search <text> | import]"
 ---
 
@@ -45,7 +45,15 @@ condition applies, with `noesis skills get noesis --reference <name>`. Prefer
 `--json`; use `noesis <command> --help` for anything it does not cover. If `skills get` is unknown, the installed noesis is too old: say so and use
 `--help` for read-only discovery only.
 
-## 4. After `capture on`, verify
+## 4. Capture is on by default
+
+Installing the hooks is the opt-in: the first hook of a session inside a git repository starts
+capture (`capture.auto_enable`, default true), and commits are recorded from repository state,
+whatever tool made them. Do not run `capture on` first. Use `capture status` to check, `capture
+off` to keep a session off, and `capture on` only for `--mode dry-run`, a `--parent` sub-agent,
+or to force a session on.
+
+## 5. After `capture on`, verify
 
 Run `capture status` from the same repo, with the same `--env-file` (or none). Check that
 `enabled` is `true`. Then tell the user which env file and state dir were used.

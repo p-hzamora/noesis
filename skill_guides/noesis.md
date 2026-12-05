@@ -83,7 +83,12 @@ from the repository, so no flag appears.
 
 ## Capture this session's work
 
-Capture is off by default. When the user asks to record this session's work in the knowledge store:
+Capture is on by default: installing the hooks is the opt-in, and the first hook of a session
+inside a git repository starts a live session (`capture.auto_enable`). Commits are recorded from
+repository state at each Stop/SessionEnd hook, whatever tool created them. You do not need
+`capture on`; use it for `--mode dry-run`, a `--parent` sub-agent, or to force a session on, and
+`capture off` to keep a session off. Each hand-over runs one `claude -p` curator call; set
+`NOESIS_CAPTURE_AUTO_ENABLE=false` to opt out globally. To pick a mode or force a session on:
 
 ```bash
 noesis [--env-file <path>] capture on --session <SESSION_ID> --json            # live: curate into the store
