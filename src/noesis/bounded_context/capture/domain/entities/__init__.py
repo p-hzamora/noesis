@@ -5,6 +5,7 @@ from .capture_session import (
     CaptureSession,
     CommitRecorded,
     HandoverAbandoned,
+    PendingSuperseded,
     WorkHandedOver,
 )
 
@@ -13,5 +14,6 @@ __all__ = [
     "CaptureSession",
     "CommitRecorded",
     "HandoverAbandoned",
+    "PendingSuperseded",
     "WorkHandedOver",
 ]

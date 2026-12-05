@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from types import TracebackType
+from types import EllipsisType, TracebackType
 from typing import Self
 
 from noesis.bounded_context.capture.application.dtos import (
@@ -122,15 +122,21 @@ class InMemoryCaptureUnitOfWork(ICaptureUnitOfWork):
 
 
 class FakeVcs(IVcsReader):
-    """A repository with worktrees whose HEADs the test sets."""
+    """A repository with worktrees whose HEADs the test sets, over a parent graph of commits.
+
+    `set_head` adds a commit on top of the worktree's current HEAD (or on `parent`);
+    `move_head` points a worktree at an existing commit (a reset); `gone` holds shas that are
+    no longer reachable from any ref. `stat_calls` counts nothing: the port has no stat query.
+    """
 
     def __init__(self) -> None:
         self.location: RepositoryLocationDto | None = RepositoryLocationDto(
             common_dir=REPO / ".git", root=REPO, name="demo"
         )
         self.heads: dict[str, WorktreeHead] = {}
-        self.commits: dict[str, CommitRecord] = {}
-        self.history: dict[str, list[CommitRecord]] = {}
+        self.records: dict[str, CommitRecord] = {}
+        self.parents: dict[str, str | None] = {}
+        self.gone: set[str] = set()
         self.set_head()
 
     def set_head(
@@ -143,19 +149,37 @@ class FakeVcs(IVcsReader):
         files: int = 2,
         lines: int = 25,
         subject: str = "feat: x",
+        parent: str | EllipsisType | None = ...,
+        patch_id: str | None = None,
     ) -> None:
         """Move the HEAD of the worktree at `path` to a commit of the given size.
 
-        Each move extends the worktree's linear history, so a later HEAD descends from earlier ones.
+        By default the commit sits on top of the worktree's previous HEAD, so a later HEAD
+        descends from earlier ones. Pass `parent` (or None for a root commit) to branch elsewhere.
         """
+        previous: WorktreeHead | None = self.heads.get(str(path))
+        if isinstance(parent, EllipsisType):
+            parent = previous.sha if previous and previous.sha != sha else None
         self.heads[str(path)] = WorktreeHead(
             path=str(path), sha=sha, branch=branch, committed_at=at
         )
-        record = a_commit(sha, files=files, lines=lines, subject=subject)
-        self.commits[str(path)] = record
-        line = self.history.setdefault(str(path), [])
-        if not line or line[-1].sha != sha:
-            line.append(record)
+        self.records[sha] = a_commit(sha, files=files, lines=lines, subject=subject).model_copy(
+            update={"patch_id": patch_id, "stat_lines": (f"{sha[:8]} | 3 +++",)}
+        )
+        self.parents.setdefault(sha, parent)
+
+    def move_head(self, sha: str, *, path: Path = REPO) -> None:
+        """Point the worktree at an existing commit (`reset --hard`)."""
+        old: WorktreeHead = self.heads[str(path)]
+        self.heads[str(path)] = old.model_copy(update={"sha": sha})
+
+    def _lineage(self, sha: str | None) -> list[str]:
+        """`sha` and its ancestors, newest first."""
+        chain: list[str] = []
+        while sha is not None and sha not in chain:
+            chain.append(sha)
+            sha = self.parents.get(sha)
+        return chain
 
     async def common_dir(self, cwd: Path) -> RepositoryLocationDto | None:
         return self.location
@@ -164,28 +188,27 @@ class FakeVcs(IVcsReader):
         return list(self.heads.values())
 
     async def head_commit(self, root: Path) -> CommitRecord | None:
-        return self.commits.get(str(root))
+        head = self.heads.get(str(root))
+        return self.records[head.sha] if head else None
 
     async def branch(self, root: Path) -> str:
         return "main"
 
-    async def stat_lines(self, root: Path, shas: Sequence[str], *, limit: int) -> list[str]:
-        return [f"{sha[:8]} | 3 +++" for sha in shas][:limit]
-
     async def commits_since(self, root: Path, baseline_sha: str | None) -> list[CommitRecord]:
-        shas = [commit.sha for commit in self.history.get(str(root), [])]
-        if baseline_sha not in shas:
+        head = self.heads.get(str(root))
+        if head is None or baseline_sha not in self.parents:
             return []
-        return self.history[str(root)][shas.index(baseline_sha) + 1 :]
+        excluded = set(self._lineage(baseline_sha))
+        chain = [sha for sha in self._lineage(head.sha) if sha not in excluded]
+        return [self.records[sha] for sha in reversed(chain)]
 
     async def is_ancestor(self, root: Path, ancestor: str, descendant: str) -> bool:
-        shas = [commit.sha for commit in self.history.get(str(root), [])]
-        if ancestor not in shas or descendant not in shas:
+        if ancestor not in self.parents or descendant not in self.parents:
             return False
-        return shas.index(ancestor) <= shas.index(descendant)
+        return ancestor in self._lineage(descendant)
 
     async def reachable(self, root: Path, shas: Sequence[str]) -> set[str]:
-        return set(shas)
+        return set(shas) - self.gone
 
     async def patch_ids(self, root: Path, shas: Sequence[str]) -> dict[str, str]:
         return {}

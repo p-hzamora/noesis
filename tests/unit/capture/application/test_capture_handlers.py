@@ -768,8 +768,7 @@ async def test_a_head_that_is_not_a_descendant_of_the_baseline_moves_the_baselin
     world = _World()
     await world.on()
     await world.commit("a" * 40)
-    world.vcs.history[str(REPO)] = []  # history was rewritten: the baseline is unknown
-    world.vcs.set_head("z" * 40)
+    world.vcs.set_head("z" * 40, parent=None)  # an unrelated line: neither ahead nor behind
 
     assert await world.sweep() is CaptureOutcomeEnum.NO_NEW_COMMIT
 
@@ -790,3 +789,169 @@ async def test_a_sweep_outside_a_repository_is_not_in_repo() -> None:
     world.vcs.location = None
 
     assert await world.sweep() is CaptureOutcomeEnum.NOT_IN_REPO
+
+
+# --- rewrite safety: reset, amend, rebase, force-push ---
+
+_ROOT = "9" * 40
+
+
+async def _pending_after_commits(world: _World, patches: dict[str, str]) -> None:
+    """Record one commit per sha (oldest first) with the given patch ids, on a fresh baseline."""
+    await world.on()
+    for sha, patch in patches.items():
+        world.vcs.set_head(sha, patch_id=patch)
+        await world.hook()
+
+
+async def test_an_amend_before_flush_replaces_the_pending_commit_by_its_twin() -> None:
+    world = _World()
+    await _pending_after_commits(world, {"a" * 40: "p1"})
+    world.vcs.set_head("f" * 40, parent=None, patch_id="p1", subject="feat: amended")
+    world.vcs.gone.add("a" * 40)
+
+    assert await world.sweep() is CaptureOutcomeEnum.NO_NEW_COMMIT
+
+    session = world.repository.stored[SESSION]
+    assert _shas(world) == ["f" * 40]
+    assert session.pending[0].stat_lines  # the old stat travels when the twin has none
+    assert session.observed_heads == {str(REPO): "f" * 40}
+    last = world.journal.entries[SESSION][-1]
+    assert last.outcome == "history_rewritten"
+    assert last.detail == f"1 rewritten, 0 superseded, 0 dropped, baseline reset ({REPO})"
+
+
+async def test_the_post_tool_use_path_reconciles_too() -> None:
+    world = _World()
+    await _pending_after_commits(world, {"a" * 40: "p1"})
+    world.vcs.set_head("f" * 40, parent=None, patch_id="p1")
+    world.vcs.gone.add("a" * 40)
+
+    await world.hook()
+
+    assert _shas(world) == ["f" * 40]
+    assert world.journal.outcomes()[-2:] == ["history_rewritten", "no_new_commit"]
+
+
+async def test_a_rebase_before_flush_keeps_the_twins_and_supersedes_the_dropped_commit() -> None:
+    world = _World()
+    await _pending_after_commits(world, {"a" * 40: "pa", "b" * 40: "pb", "c" * 40: "pc"})
+    world.vcs.set_head(_ROOT, parent=None, patch_id="px")  # the new base
+    world.vcs.set_head("1" * 40, parent=_ROOT, patch_id="pa")
+    world.vcs.set_head("2" * 40, patch_id="pb")
+    world.vcs.gone |= {"a" * 40, "b" * 40, "c" * 40}
+
+    await world.sweep()
+
+    session = world.repository.stored[SESSION]
+    assert _shas(world) == ["1" * 40, "2" * 40]  # the new base is not ours, `c` was dropped
+    assert session.observed_heads == {str(REPO): "2" * 40}
+    detail = world.journal.entries[SESSION][-1].detail
+    assert detail == f"2 rewritten, 1 superseded, 0 dropped, baseline reset ({REPO})"
+    events = [type(event).__name__ for event in session.collect_events()]
+    assert "PendingSuperseded" in events
+
+
+async def test_a_reset_hard_resets_the_baseline_records_nothing_and_drops_unreachable_pending() -> (
+    None
+):
+    world = _World()
+    world.vcs.set_head(_ROOT, parent=None, at=START - timedelta(days=3))
+    await world.on()
+    await world.sweep()  # seeds the baseline at the root
+    await _commit_and_hook(world, "1" * 40, "pa")
+    await _commit_and_hook(world, "2" * 40, "pb")
+    world.vcs.move_head(_ROOT)
+    world.vcs.gone |= {"1" * 40, "2" * 40}
+
+    assert await world.sweep() is CaptureOutcomeEnum.NO_NEW_COMMIT
+
+    session = world.repository.stored[SESSION]
+    assert session.pending == ()
+    assert session.observed_heads == {str(REPO): _ROOT}
+    last = world.journal.entries[SESSION][-1]
+    assert (last.outcome, last.detail) == (
+        "history_rewritten",
+        f"0 rewritten, 0 superseded, 2 dropped, baseline reset ({REPO})",
+    )
+
+
+async def test_a_reset_keeps_the_pending_commits_that_are_still_reachable() -> None:
+    world = _World()
+    world.vcs.set_head(_ROOT, parent=None, at=START - timedelta(days=3))
+    await world.on()
+    await world.sweep()
+    await _commit_and_hook(world, "1" * 40, "pa")
+    await _commit_and_hook(world, "2" * 40, "pb")
+    world.vcs.move_head("1" * 40)
+    world.vcs.gone.add("2" * 40)
+
+    await world.sweep()
+
+    assert _shas(world) == ["1" * 40]
+    assert world.repository.stored[SESSION].observed_heads == {str(REPO): "1" * 40}
+
+
+async def test_a_force_pushed_baseline_moves_and_nothing_on_the_new_line_is_recorded() -> None:
+    world = _World()
+    await _pending_after_commits(world, {"a" * 40: "pa"})
+    world.vcs.set_head("z" * 40, parent=None, patch_id="pz")  # reachable pending stays
+
+    assert await world.sweep() is CaptureOutcomeEnum.NO_NEW_COMMIT
+
+    session = world.repository.stored[SESSION]
+    assert _shas(world) == ["a" * 40]
+    assert session.observed_heads == {str(REPO): "z" * 40}
+    detail = world.journal.entries[SESSION][-1].detail
+    assert detail == f"0 rewritten, 0 superseded, 0 dropped, baseline reset ({REPO})"
+
+
+async def test_an_advance_with_everything_reachable_journals_no_rewrite() -> None:
+    world = _World()
+    await _pending_after_commits(world, {"a" * 40: "pa"})
+    world.vcs.set_head("b" * 40, patch_id="pb")
+
+    assert await world.sweep() is CaptureOutcomeEnum.MARKED
+
+    assert "history_rewritten" not in world.journal.outcomes()
+
+
+async def test_capture_runs_lists_the_history_rewritten_entry() -> None:
+    world = _World()
+    await _pending_after_commits(world, {"a" * 40: "p1"})
+    world.vcs.set_head("f" * 40, parent=None, patch_id="p1")
+    world.vcs.gone.add("a" * 40)
+    await world.sweep()
+
+    runs = (await world.runs.handle(ListCaptureRunsQuery(session_id=SESSION))).runs
+
+    assert runs[-1].outcome == "history_rewritten"
+    assert not CaptureOutcomeEnum.HISTORY_REWRITTEN.is_quiet
+
+
+async def test_the_brief_carries_captured_stat_and_patch_ids_and_reads_no_stat_from_git() -> None:
+    world = _World()
+    await _pending_after_commits(world, {"a" * 40: "pa", "b" * 40: "pb"})
+    session = world.repository.stored[SESSION]
+    lines = tuple(f"f{i}.py | 2 +-" for i in range(10))
+    session.pending = (
+        session.pending[0].model_copy(update={"stat_lines": lines}),
+        session.pending[1].model_copy(
+            update={"stat_lines": (*lines, *(f"g{i}.py | 1 +" for i in range(10)))}
+        ),
+    )
+
+    assert await world.stop() is CaptureOutcomeEnum.HANDED_OVER
+
+    brief = world.live.briefs[0]
+    assert [commit.patch_id for commit in brief.commits] == ["pa", "pb"]
+    assert brief.diff_stat == (
+        *lines,
+        *(f"g{i}.py | 1 +" for i in range(5)),
+    )  # unique, capped at 15
+    assert not hasattr(world.vcs, "stat_lines")  # the port no longer offers one
+
+
+async def _commit_and_hook(world: _World, sha: str, patch_id: str) -> None:
+    world.vcs.set_head(sha, patch_id=patch_id)
+    await world.hook()

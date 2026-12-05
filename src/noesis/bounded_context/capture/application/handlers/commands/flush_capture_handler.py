@@ -137,10 +137,15 @@ class FlushCaptureHandler(IHandler[FlushCaptureCommand, CaptureOutcomeDto]):
         """Assemble the work brief of the pending commits.
 
         The repository (its main folder name, whatever worktree committed), its path and the
-        branch come from what was recorded with the commits, not from where flush runs.
+        branch come from what was recorded with the commits, not from where flush runs. The diff
+        stat and patch ids were captured when each commit was recorded, so no repository is read
+        here (beyond the branch of a commit recorded before branches were kept).
         """
         root = Path(session.repository_path or ".")
         shas: list[str] = [commit.sha for commit in session.pending]
+        diff_stat: list[str] = list(
+            dict.fromkeys(line for commit in session.pending for line in commit.stat_lines)
+        )
         branch: str = session.pending[-1].branch or await self._vcs.branch(root)
         return WorkBriefContract(
             session_id=session.id.value,
@@ -149,8 +154,11 @@ class FlushCaptureHandler(IHandler[FlushCaptureCommand, CaptureOutcomeDto]):
             repository_path=str(root),
             branch=branch,
             head=shas[-1],
-            commits=tuple(CommitRefContract(sha=c.sha, subject=c.subject) for c in session.pending),
-            diff_stat=tuple(await self._vcs.stat_lines(root, shas, limit=MAX_STAT_LINES)),
+            commits=tuple(
+                CommitRefContract(sha=c.sha, subject=c.subject, patch_id=c.patch_id or "")
+                for c in session.pending
+            ),
+            diff_stat=tuple(diff_stat[:MAX_STAT_LINES]),
             goal=snapshot.goal,
             session_excerpt=snapshot.excerpt,
         )

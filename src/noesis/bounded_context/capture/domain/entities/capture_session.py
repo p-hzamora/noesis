@@ -8,6 +8,7 @@ from noesis.bounded_context.capture.domain.value_objects import (
     CaptureModeEnum,
     CommitRecord,
     DiffSize,
+    Resolution,
     SessionId,
     TranscriptCursor,
 )
@@ -23,6 +24,10 @@ MAX_FAILED_HANDOVERS: int = 2
 
 class CommitRecorded(DomainEvent["CaptureSession"]):
     """A commit joined the pending work."""
+
+
+class PendingSuperseded(DomainEvent["CaptureSession"]):
+    """Pending commits were replaced by rewritten twins or dropped after a history rewrite."""
 
 
 class WorkHandedOver(DomainEvent["CaptureSession"]):
@@ -170,6 +175,27 @@ class CaptureSession(AggregateRoot["CaptureSession"]):
         self.pending = (*self.pending, commit)
         self.updated_at = now
         self._record(CommitRecorded(aggregate_id=self.id.value, payload={"sha": commit.sha}))
+        return True
+
+    def reconcile_pending(self, resolution: Resolution, *, now: datetime) -> bool:
+        """Apply a history reconciliation to the pending commits.
+
+        Returns:
+            False when nothing was replaced or superseded, so the pending work is untouched.
+        """
+        if not resolution.changed:
+            return False
+        self.pending = resolution.kept
+        self.updated_at = now
+        self._record(
+            PendingSuperseded(
+                aggregate_id=self.id.value,
+                payload={
+                    "replaced": dict(resolution.replaced),
+                    "superseded": list(resolution.superseded),
+                },
+            )
+        )
         return True
 
     def mark_handed_over(self, *, transcript_end: int, now: datetime) -> None:

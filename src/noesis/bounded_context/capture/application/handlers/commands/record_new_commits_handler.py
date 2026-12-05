@@ -61,24 +61,27 @@ class RecordNewCommitsHandler(IHandler[RecordNewCommitsCommand, CaptureOutcomeDt
     async def handle(self, action: RecordNewCommitsCommand) -> CaptureOutcomeDto:
         """Mark the new commits, or say why not.
 
-        Nothing new is not journaled: this runs at every Stop, so the entry would be noise.
+        Nothing new is not journaled: this runs at every Stop, so the entry would be noise. A
+        history rewrite is journaled first, as its own `history_rewritten` entry.
         """
         session_id = SessionId(value=action.session_id)
-        outcome: CaptureOutcomeDto = await self._record(session_id, action)
+        outcome, rewritten = await self._record(session_id, action)
+        if rewritten is not None:
+            await self._recorder.record(rewritten)
         if outcome.outcome is CaptureOutcomeEnum.NO_NEW_COMMIT:
             return outcome
         return await self._recorder.record(outcome)
 
     async def _record(
         self, session_id: SessionId, action: RecordNewCommitsCommand
-    ) -> CaptureOutcomeDto:
+    ) -> tuple[CaptureOutcomeDto, CaptureOutcomeDto | None]:
         async with self._uow_factory(session_id) as uow:
             session: CaptureSession | None = await uow.sessions.get(session_id)
             if session is None or not session.enabled:
-                return _outcome(session_id, CaptureOutcomeEnum.NOT_OPTED_IN)
+                return _outcome(session_id, CaptureOutcomeEnum.NOT_OPTED_IN), None
             location: RepositoryLocationDto | None = await self._vcs.common_dir(action.cwd)
             if location is None:
-                return _outcome(session_id, CaptureOutcomeEnum.NOT_IN_REPO, str(action.cwd))
+                return _outcome(session_id, CaptureOutcomeEnum.NOT_IN_REPO, str(action.cwd)), None
             await self._registry.register(
                 RepoId.derive(location.name, str(location.common_dir)), location.root
             )
@@ -89,7 +92,9 @@ class RecordNewCommitsHandler(IHandler[RecordNewCommitsCommand, CaptureOutcomeDt
             if result.changed:
                 await uow.sessions.save(session)
                 await uow.commit()
-        return _outcome(session_id, result.outcome, result.detail)
+        return _outcome(session_id, result.outcome, result.detail), result.rewrite_outcome(
+            session_id.value
+        )
 
 
 def _outcome(

@@ -1,12 +1,33 @@
 """`GitCliVcsReaderAdapter` range, ancestry, reachability and patch-id questions on real repos."""
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from tests.support.capture_support import (
+    FixedClock,
+    InMemoryCaptureSessionRepository,
+    InMemoryCaptureUnitOfWork,
+    InMemoryJournal,
+    RecordingRepoRegistry,
+)
 from tests.support.git_support import commit, git, init_repo, isolate_git
 
+from noesis.bounded_context.capture.application.dtos import CaptureOutcomeEnum
+from noesis.bounded_context.capture.application.handlers.commands import (
+    RecordNewCommitsCommand,
+    RecordNewCommitsHandler,
+)
 from noesis.bounded_context.capture.application.ports.vcs import MAX_RANGE_COMMITS
-from noesis.bounded_context.capture.domain.value_objects import CommitRecord
+from noesis.bounded_context.capture.application.services.journaling import (
+    CaptureJournalRecorder,
+)
+from noesis.bounded_context.capture.application.services.recording import CommitRangeRecorder
+from noesis.bounded_context.capture.domain.entities import CaptureSession
+from noesis.bounded_context.capture.domain.specifications import (
+    NewCommitCandidateSpecification,
+)
+from noesis.bounded_context.capture.domain.value_objects import CommitRecord, SessionId
 from noesis.bounded_context.capture.infrastructure.outbound.vcs import GitCliVcsReaderAdapter
 from noesis.core.git_root import repository_name
 
@@ -133,3 +154,51 @@ async def test_head_commit_captures_stat_lines_and_patch_id(repo: Path) -> None:
     assert record is not None and record.sha == head
     assert any("a.py" in line for line in record.stat_lines)
     assert record.patch_id == (await _vcs().patch_ids(repo, [head]))[head]
+
+
+async def test_record_new_commits_follows_an_amend_and_a_rebase_in_a_real_repository(
+    repo: Path,
+) -> None:
+    clock = FixedClock(datetime.now(UTC))
+    sessions = InMemoryCaptureSessionRepository()
+    journal = InMemoryJournal()
+    vcs = _vcs()
+    handler = RecordNewCommitsHandler(
+        uow_factory=lambda _: InMemoryCaptureUnitOfWork(sessions),
+        vcs=vcs,
+        clock=clock,
+        recorder=CaptureJournalRecorder(journal=journal, clock=clock, trace=False),
+        registry=RecordingRepoRegistry(),
+        ranges=CommitRangeRecorder(vcs=vcs, candidates=NewCommitCandidateSpecification()),
+    )
+    session_id = SessionId(value="s1")
+    session = CaptureSession.create(session_id, now=clock.now())
+    session.enable(None, now=clock.now())
+    sessions.stored["s1"] = session
+    command = RecordNewCommitsCommand(session_id="s1", cwd=repo)
+
+    await handler.handle(command)  # seeds the baseline at README's commit (inside the window)
+    sessions.stored["s1"].pending = ()
+    sessions.stored["s1"].observed_heads = {str(repo): git(repo, "rev-parse", "HEAD")}
+    base: str = git(repo, "rev-parse", "HEAD")
+    first: str = commit(repo, "one.py")
+    second: str = commit(repo, "two.py")
+    assert (await handler.handle(command)).outcome is CaptureOutcomeEnum.MARKED
+    assert [c.sha for c in sessions.stored["s1"].pending] == [first, second]
+
+    git(repo, "commit", "-q", "--amend", "-m", "two amended")  # amend before flush
+    amended: str = git(repo, "rev-parse", "HEAD")
+    await handler.handle(command)
+    assert [c.sha for c in sessions.stored["s1"].pending] == [first, amended]
+    assert journal.outcomes("s1")[-1] == "history_rewritten"
+
+    git(repo, "checkout", "-q", "-b", "upstream", base)  # rebase onto a new base
+    commit(repo, "upstream.py")
+    git(repo, "checkout", "-q", "main")
+    git(repo, "rebase", "-q", "upstream")
+    await handler.handle(command)
+
+    pending = sessions.stored["s1"].pending
+    assert [c.subject for c in pending] == ["one.py", "two amended"]
+    assert all(c.sha != old for c in pending for old in (first, amended))
+    assert sessions.stored["s1"].observed_heads == {str(repo): git(repo, "rev-parse", "HEAD")}

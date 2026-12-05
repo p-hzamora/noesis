@@ -115,7 +115,7 @@ async def test_git_reader_reports_root_head_size_branch_and_stat(tmp_path: Path)
     assert head is not None
     assert (head.subject, head.size) == ("feat: first", DiffSize(files=2, lines=3))
     assert await vcs.branch(repo) == "main"
-    assert any("a.py" in line for line in await vcs.stat_lines(repo, [head.sha], limit=15))
+    assert any("a.py" in line for line in head.stat_lines)
     assert await vcs.common_dir(tmp_path) is None
     assert await GitCliVcsReaderAdapter(_name, "no-such-git").common_dir(repo) is None
 

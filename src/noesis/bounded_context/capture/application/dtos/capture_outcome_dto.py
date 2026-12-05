@@ -14,7 +14,9 @@ class CaptureOutcomeEnum(StrEnum):
     - disable: `disabled`.
     - record a commit: `marked`; `already_pending` (the commit is already pending, for instance
       the same HEAD seen in a second worktree: a repeat, quiet like `already_enabled`);
-      `no_new_commit`; `ambiguous_worktree`; `not_opted_in` (quiet); `not_in_repo`.
+      `no_new_commit`; `ambiguous_worktree`; `not_opted_in` (quiet); `not_in_repo`;
+      `history_rewritten` (a reset, rebase, amend or force-push changed the pending commits or
+      the baseline; journaled as its own entry before the outcome of the same call).
     - flush: `no_pending` (quiet), `debounced`, `trivial`, `trivial_dropped`,
       `transcript_unreadable`, `no_real_work`, `handed_over`, `handover_failed`,
       `handover_abandoned`.
@@ -33,6 +35,7 @@ class CaptureOutcomeEnum(StrEnum):
     ALREADY_PENDING = "already_pending"
     NO_NEW_COMMIT = "no_new_commit"
     AMBIGUOUS_WORKTREE = "ambiguous_worktree"
+    HISTORY_REWRITTEN = "history_rewritten"
     NO_PENDING = "no_pending"
     DEBOUNCED = "debounced"
     TRIVIAL = "trivial"

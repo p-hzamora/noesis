@@ -35,11 +35,6 @@ class IVcsReader(abc.ABC):
         ...
 
     @abc.abstractmethod
-    async def stat_lines(self, root: Path, shas: Sequence[str], *, limit: int) -> list[str]:
-        """`--stat` lines (names and counts, never the diff) of the commits, at most `limit`."""
-        ...
-
-    @abc.abstractmethod
     async def commits_since(self, root: Path, baseline_sha: str | None) -> list[CommitRecord]:
         """Commits of `baseline_sha..HEAD`, oldest first.
 

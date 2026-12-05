@@ -135,14 +135,14 @@ class GitCliVcsReaderAdapter(IVcsReader):
             subject=subject,
             size=_numstat(await self._git(root, "show", sha, "--numstat", "--format=") or ""),
             patch_id=(await self.patch_ids(root, [sha])).get(sha),
-            stat_lines=tuple(await self.stat_lines(root, [sha], limit=MAX_COMMIT_STAT_LINES)),
+            stat_lines=tuple(await self._stat_lines(root, [sha], limit=MAX_COMMIT_STAT_LINES)),
         )
 
     async def branch(self, root: Path) -> str:
         """Current branch, or `Not recorded`."""
         return await self._git(root, "rev-parse", "--abbrev-ref", "HEAD") or "Not recorded"
 
-    async def stat_lines(self, root: Path, shas: Sequence[str], *, limit: int) -> list[str]:
+    async def _stat_lines(self, root: Path, shas: Sequence[str], *, limit: int) -> list[str]:
         """`git show --stat` lines of each commit, capped at `limit` in total."""
         lines: list[str] = []
         for sha in shas:
@@ -177,7 +177,7 @@ class GitCliVcsReaderAdapter(IVcsReader):
                 subject=subject,
                 size=size,
                 patch_id=patch_ids.get(sha),
-                stat_lines=tuple(await self.stat_lines(root, [sha], limit=MAX_COMMIT_STAT_LINES)),
+                stat_lines=tuple(await self._stat_lines(root, [sha], limit=MAX_COMMIT_STAT_LINES)),
             )
             for sha, subject, size in parsed
         ]
