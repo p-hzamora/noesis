@@ -15,7 +15,8 @@ agent sessions.
 Distinct from the **Knowledge** record type below.
 
 **Capture session**:
-One agent session that the user switched on for capture. Holds the commits waiting to be
+One agent session being captured: started automatically by the first hook inside a git repository
+(`capture.auto_enable`), or by `capture on`; `capture off` keeps it off. Holds the commits waiting to be
 handed over and how far the transcript has been read.
 
 **Repository id**:
