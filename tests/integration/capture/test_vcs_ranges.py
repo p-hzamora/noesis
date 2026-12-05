@@ -99,7 +99,7 @@ async def test_is_ancestor_tells_ancestry_from_divergence_and_unknown_commits(re
 
     assert await _vcs().is_ancestor(repo, base, head) is True
     assert await _vcs().is_ancestor(repo, head, base) is False
-    assert await _vcs().is_ancestor(repo, "f" * 40, head) is False
+    assert await _vcs().is_ancestor(repo, "f" * 40, head) is None
 
 
 async def test_reachable_drops_an_amended_away_commit_and_a_deleted_branch(repo: Path) -> None:

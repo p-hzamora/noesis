@@ -137,6 +137,9 @@ class FakeVcs(IVcsReader):
         self.records: dict[str, CommitRecord] = {}
         self.parents: dict[str, str | None] = {}
         self.gone: set[str] = set()
+        self.ancestry_fails: bool = False
+        self.range_fails: bool = False
+        self.range_limit: int | None = None
         self.set_head()
 
     def set_head(
@@ -196,15 +199,16 @@ class FakeVcs(IVcsReader):
 
     async def commits_since(self, root: Path, baseline_sha: str | None) -> list[CommitRecord]:
         head = self.heads.get(str(root))
-        if head is None or baseline_sha not in self.parents:
+        if self.range_fails or head is None or baseline_sha not in self.parents:
             return []
         excluded = set(self._lineage(baseline_sha))
         chain = [sha for sha in self._lineage(head.sha) if sha not in excluded]
+        chain = chain[: self.range_limit]  # the newest ones, like `--max-count`
         return [self.records[sha] for sha in reversed(chain)]
 
-    async def is_ancestor(self, root: Path, ancestor: str, descendant: str) -> bool:
-        if ancestor not in self.parents or descendant not in self.parents:
-            return False
+    async def is_ancestor(self, root: Path, ancestor: str, descendant: str) -> bool | None:
+        if self.ancestry_fails or ancestor not in self.parents or descendant not in self.parents:
+            return None
         return ancestor in self._lineage(descendant)
 
     async def reachable(self, root: Path, shas: Sequence[str]) -> set[str]:

@@ -44,6 +44,7 @@ from noesis.bounded_context.capture.application.handlers.queries import (
     ListCaptureRunsHandler,
     ListCaptureRunsQuery,
 )
+from noesis.bounded_context.capture.application.ports.vcs import MAX_RANGE_COMMITS
 from noesis.bounded_context.capture.application.services.journaling import CaptureJournalRecorder
 from noesis.bounded_context.capture.application.services.provisioning import SessionProvisioner
 from noesis.bounded_context.capture.application.services.publishing import (
@@ -1023,3 +1024,50 @@ async def test_capture_off_on_a_never_created_session_persists_it_switched_off()
 
     assert world.repository.stored[SESSION].enabled is False
     assert await world.commit() is CaptureOutcomeEnum.NOT_OPTED_IN
+
+
+async def test_an_advance_whose_range_comes_back_empty_holds_the_baseline() -> None:
+    world = _World()
+    await world.on()
+    await world.commit("a" * 40)
+    world.vcs.set_head("b" * 40)
+    world.vcs.range_fails = True  # git failed, or only merge commits: nothing could be read
+
+    assert await world.sweep() is CaptureOutcomeEnum.NO_NEW_COMMIT
+
+    session = world.repository.stored[SESSION]
+    assert _shas(world) == ["a" * 40]
+    assert session.observed_heads[str(REPO)] == "a" * 40
+
+    world.vcs.range_fails = False
+    assert await world.sweep() is CaptureOutcomeEnum.MARKED
+    assert _shas(world) == ["a" * 40, "b" * 40]
+
+
+async def test_unknown_ancestry_leaves_the_baseline_and_records_nothing() -> None:
+    world = _World()
+    await world.on()
+    await world.commit("a" * 40)
+    world.vcs.set_head("b" * 40)
+    world.vcs.ancestry_fails = True
+
+    assert await world.sweep() is CaptureOutcomeEnum.NO_NEW_COMMIT
+
+    session = world.repository.stored[SESSION]
+    assert _shas(world) == ["a" * 40]
+    assert session.observed_heads[str(REPO)] == "a" * 40
+    assert "history_rewritten" not in world.journal.outcomes()
+
+
+async def test_a_range_cut_at_the_limit_says_so_in_the_detail() -> None:
+    world = _World()
+    await world.on()
+    await world.commit("a" * 40)
+    for index in range(MAX_RANGE_COMMITS + 2):
+        world.vcs.set_head(f"{index + 1:040x}")
+    world.vcs.range_limit = MAX_RANGE_COMMITS
+
+    await world.sweep()
+
+    detail = world.journal.entries[SESSION][-1].detail
+    assert detail.endswith(f"(range truncated to {MAX_RANGE_COMMITS} newest)")

@@ -182,12 +182,14 @@ class GitCliVcsReaderAdapter(IVcsReader):
             for sha, subject, size in parsed
         ]
 
-    async def is_ancestor(self, root: Path, ancestor: str, descendant: str) -> bool:
-        """`git merge-base --is-ancestor`: exit 0 is True; exit 1 or any failure is False."""
+    async def is_ancestor(self, root: Path, ancestor: str, descendant: str) -> bool | None:
+        """`git merge-base --is-ancestor`: exit 0 is True, exit 1 False, anything else None."""
         result: tuple[int, str] | None = await self._exec(
             root, ["merge-base", "--is-ancestor", ancestor, descendant]
         )
-        return result is not None and result[0] == 0
+        if result is None or result[0] not in {0, 1}:
+            return None
+        return result[0] == 0
 
     async def reachable(self, root: Path, shas: Sequence[str]) -> set[str]:
         """Shas not listed by `rev-list <shas> --not --branches --remotes --tags HEAD`.

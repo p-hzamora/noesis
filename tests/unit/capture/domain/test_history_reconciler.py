@@ -126,3 +126,13 @@ def test_an_unchanged_resolution_leaves_the_session_alone() -> None:
 
     assert session.reconcile_pending(Resolution(kept=session.pending), now=START) is False
     assert session.collect_events() == []
+
+
+def test_a_resolution_cannot_be_mutated_through_replaced() -> None:
+    source = {"a": "z"}
+    resolution = Resolution(replaced=source)
+    source["b"] = "y"
+
+    assert resolution.replaced == {"a": "z"}
+    with pytest.raises(TypeError):
+        resolution.replaced["c"] = "x"  # type: ignore[index]

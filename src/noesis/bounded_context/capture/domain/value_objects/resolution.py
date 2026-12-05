@@ -1,6 +1,9 @@
 """What reconciling pending commits with rewritten history decided."""
 
-from pydantic import Field
+from collections.abc import Mapping
+from types import MappingProxyType
+
+from pydantic import Field, field_validator
 
 from noesis.shared_kernel.domain.value_objects import ValueObject
 
@@ -17,8 +20,14 @@ class Resolution(ValueObject):
     """
 
     kept: tuple[CommitRecord, ...] = ()
-    replaced: dict[str, str] = Field(default_factory=dict)
+    replaced: Mapping[str, str] = Field(default_factory=dict)
     superseded: tuple[str, ...] = ()
+
+    @field_validator("replaced", mode="after")
+    @classmethod
+    def _freeze_replaced(cls, value: Mapping[str, str]) -> Mapping[str, str]:
+        """Read-only view over a private copy, so no caller can mutate the value object."""
+        return MappingProxyType(dict(value))
 
     @property
     def changed(self) -> bool:

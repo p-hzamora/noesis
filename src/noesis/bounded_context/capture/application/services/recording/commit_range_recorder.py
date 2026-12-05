@@ -9,7 +9,7 @@ from noesis.bounded_context.capture.application.dtos import (
     CaptureOutcomeEnum,
     RepositoryLocationDto,
 )
-from noesis.bounded_context.capture.application.ports.vcs import IVcsReader
+from noesis.bounded_context.capture.application.ports.vcs import MAX_RANGE_COMMITS, IVcsReader
 from noesis.bounded_context.capture.domain.entities import CaptureSession
 from noesis.bounded_context.capture.domain.services import HistoryReconciler
 from noesis.bounded_context.capture.domain.specifications import (
@@ -60,7 +60,9 @@ class CommitRangeRecorder:
     range `baseline..HEAD` is recorded, however long ago it was committed. Only a worktree
     without a baseline falls back to the recency window, and recording only its HEAD; several
     such candidates (after the hint narrowed them) are ambiguous and nothing is guessed. The
-    baseline never advances past a commit that was not recorded.
+    baseline never advances past a commit that was not recorded: a worktree whose HEAD moved forward
+    but whose range comes back empty (git failed, or only merge commits) keeps its old baseline, and
+    so does one whose ancestry could not be determined (nothing is recorded for it that turn).
 
     Before recording, pending work is reconciled with history: a pending commit that is no longer
     reachable is replaced by its rewritten twin (same patch id) or dropped, and a worktree whose
@@ -98,12 +100,17 @@ class CommitRangeRecorder:
                 added += 1
             records.append(commit)
 
-        movements: dict[str, HeadMovementEnum] = await self._movements(session, heads)
+        movements, unknown = await self._movements(session, heads)
         rewrite_detail: str | None = await self._reconcile(
             session, location, repo, heads, movements, now=now
         )
         fresh: list[WorktreeHead] = []
+        held: list[WorktreeHead] = []
+        truncated: bool = False
         for head in heads:
+            if head.path in unknown:
+                held.append(head)
+                continue
             baseline_sha: str | None = session.observed_heads.get(head.path)
             if not self._candidates.is_satisfied_by(
                 HeadCandidate(head=head, baseline_sha=baseline_sha, now=now)
@@ -112,11 +119,15 @@ class CommitRangeRecorder:
             if baseline_sha is None:
                 fresh.append(head)
             elif movements.get(head.path) is HeadMovementEnum.ADVANCED:
-                for commit in await self._vcs.commits_since(Path(head.path), baseline_sha):
+                ranged = await self._vcs.commits_since(Path(head.path), baseline_sha)
+                if not ranged:
+                    held.append(head)
+                truncated = truncated or len(ranged) >= MAX_RANGE_COMMITS
+                for commit in ranged:
                     await add(commit, head)
             # BEHIND and DIVERGED record nothing: the baseline below simply moves to HEAD
         chosen: list[WorktreeHead] = _narrow(fresh, hint)
-        held: list[WorktreeHead] = list(fresh)
+        held += fresh
         if len(chosen) == 1:
             commit: CommitRecord | None = await self._vcs.head_commit(Path(chosen[0].path))
             if commit is not None:
@@ -127,9 +138,10 @@ class CommitRangeRecorder:
         if records:
             kind = CaptureOutcomeEnum.MARKED if added else CaptureOutcomeEnum.ALREADY_PENDING
             subjects: str = ", ".join(commit.subject for commit in records)
+            note: str = f" (range truncated to {MAX_RANGE_COMMITS} newest)" if truncated else ""
             return RangeResult(
                 outcome=kind,
-                detail=f"{len(records)} commit(s): {subjects}",
+                detail=f"{len(records)} commit(s): {subjects}{note}",
                 changed=changed,
                 rewrite_detail=rewrite_detail,
             )
@@ -149,18 +161,25 @@ class CommitRangeRecorder:
 
     async def _movements(
         self, session: CaptureSession, heads: list[WorktreeHead]
-    ) -> dict[str, HeadMovementEnum]:
-        """How each worktree with a baseline moved (worktrees whose HEAD did not move are absent)."""
+    ) -> tuple[dict[str, HeadMovementEnum], set[str]]:
+        """How each worktree with a baseline moved (worktrees whose HEAD did not move are absent),
+        and the paths whose ancestry git could not tell (they keep their baseline untouched)."""
         movements: dict[str, HeadMovementEnum] = {}
+        unknown: set[str] = set()
         for head in heads:
             baseline_sha: str | None = session.observed_heads.get(head.path)
             if baseline_sha is None or baseline_sha == head.sha:
                 continue
             root = Path(head.path)
-            ahead: bool = await self._vcs.is_ancestor(root, baseline_sha, head.sha)
-            behind: bool = not ahead and await self._vcs.is_ancestor(root, head.sha, baseline_sha)
+            ahead: bool | None = await self._vcs.is_ancestor(root, baseline_sha, head.sha)
+            behind: bool | None = False
+            if ahead is False:
+                behind = await self._vcs.is_ancestor(root, head.sha, baseline_sha)
+            if ahead is None or behind is None:
+                unknown.add(head.path)
+                continue
             movements[head.path] = HeadMovementEnum.of(ahead=ahead, behind=behind)
-        return movements
+        return movements, unknown
 
     async def _reconcile(
         self,

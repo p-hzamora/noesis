@@ -48,10 +48,11 @@ class IVcsReader(abc.ABC):
         ...
 
     @abc.abstractmethod
-    async def is_ancestor(self, root: Path, ancestor: str, descendant: str) -> bool:
+    async def is_ancestor(self, root: Path, ancestor: str, descendant: str) -> bool | None:
         """Whether `ancestor` is reachable from `descendant` (a commit is its own ancestor).
 
-        False when either commit is unknown: the reader never raises.
+        None when that cannot be told (git failed or timed out, or a commit is unknown): the
+        caller must not read it as "not an ancestor". The reader never raises.
         """
         ...
 
