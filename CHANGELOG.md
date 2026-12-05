@@ -43,6 +43,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- `noesis capture runs` with no `--session` and no ambient session id lists the most recent
+  journal entries of every session, newest first, instead of failing with
+  `CAPTURE_202_SESSION_ID_MISSING`; it works from any folder. Each row shows time, repository,
+  short session label, outcome and detail; `--json` returns `scope: "all"` and each run carries
+  `session_id`, `repo_id` and `session_label`. `--limit` applies; `--children` needs a session.
 - `skills install [--dir PATH]` writes the agent skill stub (default `$CLAUDE_CONFIG_DIR/skills`
   or `~/.claude/skills`) and `skills uninstall` removes it, so the skill installs without a
   checkout or Node.js. The stub now ships in the wheel. `skills status [--dir PATH]` compares the

@@ -6,6 +6,8 @@ flowchart LR
     coff["capture off --session S"] --> res
     st["capture status --session S"] --> res
     runs["capture runs --session S --limit N [--children]"] --> res
+    all["capture runs --limit N (no session id)"] --> lra[ListRecentCaptureRunsHandler]
+    lra -->|"ICaptureJournal.sessions(), newest first"| jr
     res["ResolveSessionIdentityHandler<br/>hint, ambient id, fresh (on only)<br/>derive id in the repo (a pure query)"] --> en
     res --> dis
     res --> gs
@@ -29,6 +31,7 @@ flowchart LR
     en --> resp1
     dis --> resp1
     lr --> resp2[CaptureRunListResponse]
+    lra --> resp3[RecentCaptureRunListResponse]
 ```
 
 `off` keeps pending commits; `on` again resumes with them.

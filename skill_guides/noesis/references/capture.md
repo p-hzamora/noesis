@@ -15,8 +15,14 @@ capture command is that stored id; passing it back as `--session` is stable.
   `--parent`, forcing a session on).
 - A harness with no session id of its own: leave `--session` out of `capture on`. If
   `NOESIS_SESSION_ID` is exported noesis uses it; otherwise it starts a fresh session and prints
-  its id in `result.session_id`. Pass that id as `--session` to every later command (`status`,
-  `runs`, `off`); without one they fail with `CAPTURE_202_SESSION_ID_MISSING` (exit 2).
+  its id in `result.session_id`. Pass that id as `--session` to `status` and `off`; without one
+  they fail with `CAPTURE_202_SESSION_ID_MISSING` (exit 2).
+- `capture runs` without any session id (no `--session`, nothing in the environment) does not
+  fail: it lists the newest journal entries of every session, newest first, and works from any
+  folder. Use it to answer "was my last commit captured?". `--json` gives
+  `result.scope = "all"` and each run carries `session_id`, `repo_id` (empty for an id not
+  derived in a repository) and `session_label`; `--limit` applies, `--children` is ignored with a
+  warning. With `--session` or an ambient id it shows that session's journal as before.
 - `result.generated` is `true` when noesis had to choose the id itself (nothing was given and
   nothing was in the environment); it also prints a `warning:` on stderr. No hook can match a
   generated id, because the hooks only know the agent's own session id: that session would stay
@@ -28,7 +34,7 @@ capture command is that stored id; passing it back as `--session` is stable.
   not replaced by the environment. A blank `NOESIS_SESSION_ID` or Codex variable counts as not
   set. Only a hook payload with a blank id reaches `CAPTURE_001_INVALID_SESSION_ID`, and hooks
   never fail the session.
-- Capture commands work only inside a git repository: outside one they fail with
+- Capture commands (except `capture runs` without a session) work only inside a git repository: outside one they fail with
   `INTERFACE_002_NOT_IN_GIT_REPOSITORY` (exit 2), because the session is stored per repository.
 - `capture on` is idempotent: a repeat call keeps the pending commits and the transcript
   cursor, keeps the mode unless you pass `--mode`, and changes nothing.

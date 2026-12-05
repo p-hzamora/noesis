@@ -95,6 +95,7 @@ noesis [--env-file <path>] capture on --session <SESSION_ID> --json            #
 noesis [--env-file <path>] capture on --session <SESSION_ID> --mode dry-run --json   # only store briefs
 noesis [--env-file <path>] capture status --session <SESSION_ID> --json        # on/off, pending commits
 noesis [--env-file <path>] capture runs --session <SESSION_ID> --json          # journal + curation results
+noesis [--env-file <path>] capture runs --json                               # no session: newest runs of all sessions
 noesis [--env-file <path>] capture off --session <SESSION_ID> --json
 ```
 

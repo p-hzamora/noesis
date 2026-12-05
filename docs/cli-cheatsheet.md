@@ -10,6 +10,7 @@
 | Check whether Claude’s hooks are installed | `noesis integrate claude-code status` |
 | Enable commit capture inside a Claude Code skill | `noesis capture on --session "${CLAUDE_SESSION_ID}"` |
 | See whether a commit batch reached the curator | `noesis capture runs --session SESSION_ID` |
+| Check whether your last commit was captured, from any terminal | `noesis capture runs --limit 5` |
 | Find proposed knowledge awaiting review | `noesis review queue --type knowledge` |
 
 Run project commands from the relevant Git checkout. For capture, use the session ID printed by `capture on`. Claude’s hooks collect eligible commits into a work brief. In live mode, the curator decides what to keep. In dry-run mode, the journal shows the brief without running the curator.
@@ -157,7 +158,7 @@ Show whether capture is on and what is pending.
 
 ### `noesis capture runs`
 
-Show the session journal: marks, hand-overs, skips, and curation results.
+Show the session journal: marks, hand-overs, skips, and curation results. With no --session and no ambient session id, show the most recent entries of every session instead, newest first.
 
 | Argument or flag | Meaning |
 |---|---|
