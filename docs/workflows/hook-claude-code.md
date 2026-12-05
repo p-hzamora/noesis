@@ -14,19 +14,29 @@ flowchart TD
     rc --> res["ResolveSessionIdentityHandler<br/>payload id -> stored id in this repo"]
     fl --> res
     ff --> res
-    res --> auto{"session exists?"}
-    auto -->|"no: in a git repo, capture.auto_enable, not turned off"| en["auto-enable: live session, baseline = every worktree HEAD"]
-    auto -->|"no: outside a repo, or auto_enable false"| quiet
-    auto -->|yes| g0{session enabled?}
-    en --> g0
-    g0 -->|"no (capture off)"| j1["journal: not_opted_in"]
-    g0 -->|yes| git["GitCliVcsReader: common dir, every worktree's HEAD<br/>(git rev-parse, worktree list, git log)"]
-    git --> rec["reconcile rewrites first (amend, rebase, reset --hard, force-push):<br/>drop unreachable pending, map rewritten by patch-id,<br/>HEAD behind baseline resets it and records nothing"]
-    rec --> cand{"commits in baseline..HEAD<br/>of each worktree, any tool"}
-    cand -->|none| j3["journal: no_new_commit"]
-    cand -->|some| pend["session.pending += commits<br/>(subject, stat, patch-id, branch, repo)"] --> j2["journal: marked"]
+    res --> disp{"hook_commands._dispatch"}
+    disp -->|PostToolUse| rch[RecordCommitHandler]
+    disp -->|"Stop / SessionEnd: record first"| rnc["RecordNewCommitsHandler<br/>(a failure is logged, the flush still runs)"]
+    rch --> prov["SessionProvisioner"]
+    rnc --> prov
+    prov --> g0{"session exists?"}
+    g0 -->|"never created: in a git repo and capture.auto_enable"| en["create enabled live session<br/>journal: enabled (auto, live)"]
+    g0 -->|"never created: outside a repo or auto_enable false"| j1["journal: not_in_repo / not_opted_in"]
+    g0 -->|"exists, switched off (capture off)"| j1b["journal: not_opted_in"]
+    g0 -->|"exists, on"| git["GitCliVcsReader: common dir, every worktree's HEAD"]
+    en --> git
+    git --> mv{"CommitRangeRecorder: how did each HEAD move<br/>since the baseline? (git ancestry)"}
+    mv -->|"git cannot tell"| hold["baseline held, not advanced"]
+    mv -->|"behind or diverged (reset, rebase, amend, force-push)"| rec["reconcile: drop unreachable pending, map rewritten by patch-id,<br/>baseline moves to HEAD, records nothing for that move<br/>journal: history_rewritten"]
+    mv -->|advanced| rng["commits_since: baseline..HEAD, first parent, no merges,<br/>newest 50 (truncation noted in the detail)"]
+    mv -->|"no baseline yet"| first{"HEAD committed within 120 s?"}
+    first -->|"one worktree"| pend
+    first -->|"several"| j4["journal: ambiguous_worktree<br/>nothing recorded, stays a candidate"]
+    first -->|none| j3
+    rng -->|none| j3["journal: no_new_commit (quiet on Stop)"]
+    rng -->|some| pend["session.pending += commits<br/>(subject, stat, patch-id, branch, repo)"] --> j2["journal: marked"]
 
-    j2 --> fh[FlushCaptureHandler, on Stop / SessionEnd]
+    j2 --> fh["FlushCaptureHandler (Stop / SessionEnd, after the record step; never auto-enables)"]
     fh --> s1{enabled?} -->|no| k1[not_opted_in]
     s1 -->|yes| s2{pending commits?} -->|no| k2[no_pending]
     s2 -->|yes| s3{"outside debounce?<br/>(final skips it)"} -->|no| k3[debounced]
@@ -46,13 +56,13 @@ flowchart TD
     errors(["any unexpected error at any step:<br/>append to state/capture/hook-errors.log, still exit 0"])
 ```
 
-Every outcome (`k1`..`k7`, `ok`, `fail`) is a journal line, which is what `capture runs` shows.
+Every outcome (`j1`..`j4`, `k1`..`k7`, `ok`, `fail`) is a journal line, which is what `capture runs` shows.
 
 Triggers come from repository state, never from tool names: Stop and SessionEnd compare worktree
 HEADs with the baseline stored in the session (`observed_heads`), so every commit is found
 wherever and however it was made. The PostToolUse `git commit*` hook is only an optional fast
-path. A sha is provenance, not a key; a journal outcome in `capture runs` shows a reconciled
-rewrite ([ADR-0009](../adr/0009-state-based-capture.md)).
+path. A sha is provenance, not a key; the `history_rewritten` outcome in `capture runs` shows a
+reconciled rewrite ([ADR-0009](../adr/0009-state-based-capture.md)).
 
 Cost: a hook runs a few git calls (`rev-parse --git-common-dir`, `worktree list --porcelain`,
 one `git log` over the HEADs, `git patch-id --stable` per new commit), about ten milliseconds in
