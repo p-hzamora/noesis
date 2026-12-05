@@ -11,6 +11,9 @@ context-first topology described in ADR-0001. For what each command does step by
 [workflows/](workflows/README.md); for each command's options and output, see
 [commands/](commands/README.md).
 
+Capture is triggered by repository state, not by tool names, and is on by default once the hooks
+are installed: see [ADR-0009](adr/0009-state-based-capture.md).
+
 Project-wide rules, one section each, are in [architecture-rules.md](architecture-rules.md).
 
 ```text
