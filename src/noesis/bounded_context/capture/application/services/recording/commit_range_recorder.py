@@ -123,8 +123,8 @@ class CommitRangeRecorder:
                 if not ranged:
                     held.append(head)
                 truncated = truncated or len(ranged) >= MAX_RANGE_COMMITS
-                for commit in ranged:
-                    await add(commit, head)
+                for ranged_commit in ranged:
+                    await add(ranged_commit, head)
             # BEHIND and DIVERGED record nothing: the baseline below simply moves to HEAD
         chosen: list[WorktreeHead] = _narrow(fresh, hint)
         held += fresh
