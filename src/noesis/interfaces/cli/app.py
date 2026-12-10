@@ -11,6 +11,7 @@ from noesis.exceptions import AppException, ExitCodeEnum
 from noesis.interfaces.cli import commands
 
 from . import output
+from .banner import BannerGroup
 from .options import EnvFileOption
 from .state import CliState
 
@@ -20,32 +21,54 @@ EPILOG: str = (
     "Exit codes: 0 ok, 1 the operation failed, 2 invalid command line."
 )
 
+CAPTURE = "Capture: bring finished work and knowledge in"
+MEMORY = "Memory: curate, review and maintain what is stored"
+RECALL = "Recall: find what is already known"
+SETUP = "Setup: install, configure and check noesis"
+
+
+class RootGroup(BannerGroup):
+    """The root group: banner plus the panel order of the help page."""
+
+    command_order = (
+        "capture", "remember", "import",
+        "curate", "review", "consolidation", "assertion", "record", "store", "index", "catalog",
+        "search",
+        "doctor", "config", "update", "integrate", "skills", "hook",
+    )  # fmt: skip
+
+
 app: typer.Typer = typer.Typer(
     name=PROGRAM,
+    cls=RootGroup,
     help="Capture finished agent work, curate what is worth keeping, and store it as knowledge records.",
     epilog=EPILOG,
     no_args_is_help=True,
+    context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
     pretty_exceptions_enable=False,
 )
-app.add_typer(commands.capture_app, name="capture")
-app.add_typer(commands.hook_app, name="hook")
-app.add_typer(commands.integrate_app, name="integrate")
-app.add_typer(commands.skills_app, name="skills")
-app.add_typer(commands.config_app, name="config")
-app.add_typer(commands.update_app, name="update")
-app.add_typer(commands.record_app, name="record")
-app.add_typer(commands.store_app, name="store")
-app.add_typer(commands.assertion_app, name="assertion")
-app.add_typer(commands.review_app, name="review")
-app.add_typer(commands.index_app, name="index")
-app.command("search")(commands.search)
-app.command("remember")(commands.remember)
-app.add_typer(commands.catalog_app, name="catalog")
-app.add_typer(commands.import_app, name="import")
-app.add_typer(commands.curate_app, name="curate")
-app.add_typer(commands.consolidation_app, name="consolidation")
-app.command("doctor")(commands.doctor)
+app.add_typer(commands.capture_app, name="capture", rich_help_panel=CAPTURE)
+app.command("remember", rich_help_panel=CAPTURE)(commands.remember)
+app.add_typer(commands.import_app, name="import", rich_help_panel=CAPTURE)
+
+app.add_typer(commands.curate_app, name="curate", rich_help_panel=MEMORY)
+app.add_typer(commands.review_app, name="review", rich_help_panel=MEMORY)
+app.add_typer(commands.consolidation_app, name="consolidation", rich_help_panel=MEMORY)
+app.add_typer(commands.assertion_app, name="assertion", rich_help_panel=MEMORY)
+app.add_typer(commands.record_app, name="record", rich_help_panel=MEMORY)
+app.add_typer(commands.store_app, name="store", rich_help_panel=MEMORY)
+app.add_typer(commands.index_app, name="index", rich_help_panel=MEMORY)
+app.add_typer(commands.catalog_app, name="catalog", rich_help_panel=MEMORY)
+
+app.command("search", rich_help_panel=RECALL)(commands.search)
+
+app.command("doctor", rich_help_panel=SETUP)(commands.doctor)
+app.add_typer(commands.config_app, name="config", rich_help_panel=SETUP)
+app.add_typer(commands.update_app, name="update", rich_help_panel=SETUP)
+app.add_typer(commands.integrate_app, name="integrate", rich_help_panel=SETUP)
+app.add_typer(commands.skills_app, name="skills", rich_help_panel=SETUP)
+app.add_typer(commands.hook_app, name="hook", rich_help_panel=SETUP)
 
 
 def _print_version(enabled: bool) -> None:
