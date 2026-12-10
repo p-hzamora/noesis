@@ -18,19 +18,22 @@ the `claude` CLI only if you run it for real; tests use a fake.
 ```bash
 git clone https://github.com/p-hzamora/noesis.git
 cd noesis
-make init        # uv sync: venv + dev dependencies
-make check       # everything CI runs
+uv sync          # venv + dev dependencies (or: make init)
+make check       # everything CI runs (no make? see the table below)
 ```
 
-`make` alone lists every target. Useful ones:
+`make` is optional: the targets are shortcuts for the commands in the right-hand column. If you
+don't have `make` (or don't use the Makefile), run those commands directly. `make` alone lists
+every target. Useful ones:
 
-| Target | What it does |
-|--------|--------------|
-| `make check` | lint, format check, mypy --strict, import-linter, tests with the coverage gate |
-| `make test` | tests only |
-| `make format-fix` | apply ruff format and safe fixes |
-| `make run ARGS="doctor --json"` | run the CLI from the source tree |
-| `make sandbox` | create `sandbox/` with its own state and config |
+| Target | Without `make`, run | What it does |
+|--------|---------------------|--------------|
+| `make init` | `uv sync` | venv + dev dependencies |
+| `make check` | `uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports && uv run pytest -q --cov --cov-report=term-missing` | lint, format check, mypy --strict, import-linter, tests with the coverage gate |
+| `make test` | `uv run pytest -q` | tests only |
+| `make format-fix` | `uv run ruff format . && uv run ruff check --fix .` | apply ruff format and safe fixes |
+| `make run ARGS="doctor --json"` | `uv run noesis doctor --json` | run the CLI from the source tree |
+| `make sandbox` | (see the `sandbox` target in the `Makefile`) | create `sandbox/` with its own state and config |
 
 The sandbox never touches your real config, vault, or Claude settings. Use it to try
 the hooks and curator by hand.
@@ -67,7 +70,7 @@ When a change alters a boundary or adds a context, add or amend an ADR in `docs/
   `style`, `perf`. Example: `fix(capture): ignore commits outside the session worktree`.
 - Keep a commit to one concern. Tests go in their own commit or next to the code they cover.
 - Branch from `main`, keep your branch rebased on it, and open the PR against `main`.
-- Fill in the pull request template. CI (`make check`) must pass.
+- Fill in the pull request template. CI (`make check`, or the commands in the table above) must pass.
 - Keep PRs small and focused; unrelated cleanups belong in their own PR.
 
 ## Reporting bugs and ideas
