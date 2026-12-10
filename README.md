@@ -1,4 +1,34 @@
-# noesis
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/noesis-logo-dark.svg">
+    <img src="docs/assets/noesis-logo-light.svg" alt="noesis" width="240">
+  </picture>
+</p>
+
+<h1 align="center">noesis</h1>
+
+<p align="center">
+  <b>Memory for coding agents.</b><br>
+  Graph + vectors, curated by agents, approved by you.
+</p>
+
+<p align="center">
+  <a href="#install">Install</a>
+  ·
+  <a href="docs/cli-cheatsheet.md">Commands</a>
+  ·
+  <a href="docs/architecture.md">Architecture</a>
+  ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/p-hzamora/noesis/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/p-hzamora/noesis/ci.yml?branch=main&label=CI" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/python-3.14%2B-3776AB?logo=python&logoColor=white" alt="Python 3.14+">
+  <img src="https://img.shields.io/badge/Neo4j-graph%20%2B%20vectors-008CC1?logo=neo4j&logoColor=white" alt="Neo4j">
+  <img src="https://img.shields.io/badge/status-early%20development-orange" alt="Status: early development">
+</p>
 
 Capture finished agent work, curate what is worth keeping, and store it as knowledge records.
 
