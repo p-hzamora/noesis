@@ -59,6 +59,14 @@ source edits apply at once.
 
 ### First run
 
+**Shortcut:** `./install.sh --with-neo4j` (or `curl ... | sh -s -- --with-neo4j`) does steps 1 to 3
+for you. It needs Docker with Compose. It generates a password into `~/.config/noesis/.env`,
+copies `compose.yaml` to `~/.local/share/noesis/`, starts Neo4j on `127.0.0.1` and runs
+`noesis store init`. It leaves an already configured password alone, and stops if the Docker
+volume exists without a password in your config. Running it again resumes a partial setup.
+Choose another project name or ports with `NOESIS_NEO4J_PROJECT`, `NOESIS_NEO4J_BOLT_PORT` and
+`NOESIS_NEO4J_HTTP_PORT`. `--uninstall` keeps the database.
+
 `install.sh` installs only the command and the skill (plus uv and Python if needed). It does not
 install Docker or Neo4j, set a password, create your config, import notes or download the
 embedding model. Do these once, in order. Steps 1 to 4 give you a working store; step 5 is

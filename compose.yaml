@@ -21,8 +21,8 @@ services:
     environment:
       NEO4J_AUTH: neo4j/${NOESIS_NEO4J_PASSWORD:?set NOESIS_NEO4J_PASSWORD (at least 8 characters)}
     ports:
-      - "127.0.0.1:7474:7474" # HTTP browser
-      - "127.0.0.1:7687:7687" # Bolt
+      - "127.0.0.1:${NOESIS_NEO4J_HTTP_PORT:-7474}:7474" # HTTP browser
+      - "127.0.0.1:${NOESIS_NEO4J_BOLT_PORT:-7687}:7687" # Bolt
     volumes:
       - neo4j-data:/data
     restart: unless-stopped

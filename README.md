@@ -44,8 +44,16 @@ and the session as sources. Capture never accepts a record; a person reviews the
 
 ```bash
 curl -LsSf https://raw.githubusercontent.com/p-hzamora/noesis/main/install.sh | sh
-noesis config init                       # writes ~/.config/noesis/.env
+noesis config init                       # writes ~/.config/noesis/.env (skip with --with-neo4j)
 noesis doctor                           # checks folders, git, the curator CLI, and whether this checkout is behind origin
+```
+
+To have the installer create the Neo4j database too (needs Docker), add `--with-neo4j`. It
+generates a password, writes it to `~/.config/noesis/.env`, starts the container on
+`127.0.0.1` and initialises the store:
+
+```bash
+curl -LsSf https://raw.githubusercontent.com/p-hzamora/noesis/main/install.sh | sh -s -- --with-neo4j
 ```
 
 The installer needs [uv](https://docs.astral.sh/uv/), which also provides Python 3.14. If uv is

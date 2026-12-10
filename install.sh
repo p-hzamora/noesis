@@ -3,6 +3,8 @@
 #
 #   curl -LsSf https://raw.githubusercontent.com/p-hzamora/noesis/main/install.sh | sh
 #   ./install.sh                 # from a checkout: installs that checkout
+#   ./install.sh --with-neo4j    # also create the Neo4j database with Docker and set it up
+#   curl -LsSf <url>/install.sh | sh -s -- --with-neo4j
 #   ./install.sh --uninstall
 #
 # noesis is installed with uv (https://docs.astral.sh/uv/), which also downloads Python 3.14
@@ -16,6 +18,9 @@
 #   NOESIS_REF           git branch, tag or commit for a git source (default: main)
 #   NOESIS_HOME          where the private uv goes (default: ~/.local/share/noesis)
 #   NOESIS_EXTRAS        optional extras, comma-separated (e.g. semantic)
+#   NOESIS_NEO4J_PROJECT     --with-neo4j: Docker Compose project name (default: noesis)
+#   NOESIS_NEO4J_BOLT_PORT   --with-neo4j: local Bolt port (default: 7687)
+#   NOESIS_NEO4J_HTTP_PORT   --with-neo4j: local browser port (default: 7474)
 set -eu
 
 REPO_URL="https://github.com/p-hzamora/noesis"
@@ -28,6 +33,12 @@ skill_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/noesis"
 say() { printf 'noesis-install: %s\n' "$*"; }
 die() { printf 'noesis-install: error: %s\n' "$*" >&2; exit 1; }
 has() { command -v "$1" >/dev/null 2>&1; }
+
+env_file="${XDG_CONFIG_HOME:-$HOME/.config}/noesis/.env"
+compose_file="$NOESIS_HOME/compose.yaml"
+neo4j_project="${NOESIS_NEO4J_PROJECT:-noesis}"
+bolt_port="${NOESIS_NEO4J_BOLT_PORT:-7687}"
+http_port="${NOESIS_NEO4J_HTTP_PORT:-7474}"
 
 # Default source: the checkout this script sits in, otherwise the repository at NOESIS_REF.
 script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" 2>/dev/null && pwd) || script_dir=""
@@ -94,7 +105,68 @@ uninstall() {
     fi
 }
 
+check_docker() {
+    has docker || die "--with-neo4j needs Docker: https://docs.docker.com/get-docker/"
+    docker compose version >/dev/null 2>&1 || die "--with-neo4j needs the Docker Compose plugin"
+    docker info >/dev/null 2>&1 || die "Docker is installed but not running (or you lack permission)"
+}
+
+password_configured() { grep -Eqs '^[[:space:]]*NOESIS_NEO4J_PASSWORD=.+' "$env_file"; }
+
+fetch_compose_file() {
+    mkdir -p "$NOESIS_HOME"
+    if [ -f "$NOESIS_SOURCE/compose.yaml" ]; then
+        cp "$NOESIS_SOURCE/compose.yaml" "$compose_file"
+    else
+        url="https://raw.githubusercontent.com/p-hzamora/noesis/$NOESIS_REF/compose.yaml"
+        if has curl; then curl -LsSf "$url" -o "$compose_file"; else wget -qO "$compose_file" "$url"; fi
+    fi
+}
+
+# Create Neo4j once. A configuration or database that this script did not create is never touched;
+# running it again after a partial failure resumes.
+setup_neo4j() {
+    noesis_bin="$1"
+    if password_configured && [ ! -f "$compose_file" ]; then
+        say "$env_file already has a Neo4j password; leaving your database as it is"
+        return 0
+    fi
+    if ! password_configured; then
+        if docker volume inspect "${neo4j_project}_neo4j-data" >/dev/null 2>&1; then
+            die "the Docker volume ${neo4j_project}_neo4j-data already exists but $env_file has no password for it.
+Add NOESIS_NEO4J_PASSWORD to that file, or set NOESIS_NEO4J_PROJECT to create a separate database."
+        fi
+        fetch_compose_file
+        [ -f "$env_file" ] || "$noesis_bin" --env-file "$env_file" config init >/dev/null
+        password=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
+        {
+            printf '\n# Added by install.sh --with-neo4j\n'
+            printf 'NOESIS_NEO4J_PASSWORD=%s\n' "$password"
+            printf 'NOESIS_NEO4J_URI=bolt://127.0.0.1:%s\n' "$bolt_port"
+            printf 'NOESIS_NEO4J_BOLT_PORT=%s\n' "$bolt_port"
+            printf 'NOESIS_NEO4J_HTTP_PORT=%s\n' "$http_port"
+        } >>"$env_file"
+        chmod 600 "$env_file"
+        say "wrote a generated Neo4j password to $env_file"
+    fi
+    say "starting Neo4j (the first run downloads the image)"
+    docker compose -p "$neo4j_project" --env-file "$env_file" -f "$compose_file" up -d
+    say "waiting for Neo4j to accept connections"
+    tries=0
+    until "$noesis_bin" --env-file "$env_file" store init >/dev/null 2>&1; do
+        tries=$((tries + 1))
+        if [ "$tries" -ge 60 ]; then
+            "$noesis_bin" --env-file "$env_file" store init || true
+            die "Neo4j did not become ready; check 'docker compose -p $neo4j_project logs', then run this again"
+        fi
+        sleep 2
+    done
+    say "Neo4j is ready and the store is initialised"
+    say "stop it:  docker compose -p $neo4j_project --env-file $env_file -f $compose_file down"
+}
+
 install() {
+    [ -z "$with_neo4j" ] || check_docker
     has git || case "$spec" in git+*) die "git is required to install from $NOESIS_SOURCE" ;; esac
     say "noesis is installed with uv, which also provides Python 3.14 if needed"
     uv=$(find_uv) || { bootstrap_uv; uv="$PRIVATE_UV_DIR/uv"; }
@@ -112,7 +184,15 @@ install() {
         say "'noesis' is not on your PATH. Add this to your shell profile:"
         say "  export PATH=\"$bin_dir:\$PATH\""
     fi
+    if [ -n "$with_neo4j" ]; then
+        setup_neo4j "$bin_dir/noesis"
+        say "next steps:"
+        say "  1. noesis doctor"
+        say "  2. noesis integrate claude-code install --yes"
+        return 0
+    fi
     say "next steps (full guide: docs/install.md, \"First run\"):"
+    say "  (or run this script again with --with-neo4j to do steps 1 to 3 for you)"
     say "  1. start Neo4j: NOESIS_NEO4J_PASSWORD=<password> docker compose up -d  (from a checkout)"
     say "  2. noesis config init [--vault-dir <notes folder>]  and add NOESIS_NEO4J_PASSWORD to ~/.config/noesis/.env"
     say "  3. noesis store init && noesis doctor"
@@ -121,9 +201,11 @@ install() {
     say "     and run 'noesis index embedder serve' as a background service (docs/commands/index.md)"
 }
 
+with_neo4j=""
 case "${1:-}" in
     --uninstall) uninstall ;;
+    --with-neo4j) with_neo4j=1; install ;;
     "") install ;;
-    -h | --help) sed -n '2,18p' "$0" 2>/dev/null || say "see $REPO_URL" ;;
-    *) die "unknown option '$1' (use --uninstall or --help)" ;;
+    -h | --help) sed -n '2,/^set -eu/p' "$0" 2>/dev/null | grep '^#' || say "see $REPO_URL" ;;
+    *) die "unknown option '$1' (use --with-neo4j, --uninstall or --help)" ;;
 esac
