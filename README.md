@@ -89,25 +89,53 @@ the file.
 Find worked examples and every command’s flags in the [Noesis CLI cheat sheet](docs/cli-cheatsheet.md).
 
 ```text
-noesis --help | --version
-noesis config show|init [--json]
-noesis doctor [--json]
-noesis update check [--json]                # is this checkout behind its origin? (exit 0 always)
+noesis -h | --help | --version
+```
+
+The groups below match the boxes of `noesis -h`.
+
+**Capture:** bring finished work and knowledge in
+
+```text
+noesis capture on [--session ID]   # optional: capture is on by default [--mode live|dry-run] [--parent ID]
+noesis capture off|status [--session ID]
+noesis capture runs [--session ID] [--children]
+noesis remember --as knowledge|experience ...   # capture a record on purpose ([details](docs/commands/remember.md))
+noesis import run | file ...                # import a notes vault as proposed records (reads NOESIS_VAULT_DIR)
+```
+
+**Memory:** curate, review and maintain what is stored
+
+```text
 noesis curate brief --brief-file FILE [--dry-run]   # the curator judges a work brief, then stores proposed records ([details](docs/commands/curate.md))
 noesis curate apply --decisions-file FILE|- [--dry-run] # store candidates you wrote, no curator
 noesis curate parked
 noesis curate retry TICKET|--all [--yes]  # failed curations
-noesis search TEXT [--project P]            # find records and resources; --briefing digest|synthesis for a briefing
-noesis remember --as knowledge|experience ...   # capture a record on purpose ([details](docs/commands/remember.md))
+noesis review queue|accept|retract|log|repair   # decide what agents proposed
+noesis consolidation scan|propose|show|list|accept|reject   # merge overlapping accepted knowledge
+noesis assertion propose|list               # assertions about records
 noesis record revise|get ...                # revise and read records of the knowledge store
-noesis import run | file ...                # import a notes vault as proposed records (reads NOESIS_VAULT_DIR)
-noesis capture on [--session ID]   # optional: capture is on by default [--mode live|dry-run] [--parent ID]
-noesis capture off|status [--session ID]
-noesis capture runs [--session ID] [--children]
-noesis hook claude-code                     # stdin: Claude Code hook JSON (always exits 0)
+noesis store init                           # prepare the Neo4j store
+noesis index sync|rebuild|status|model|embedder   # search projections
+noesis catalog register|revise|list|show|check|scan|sync   # skills, agents, CLI tools, MCP servers
+```
+
+**Recall:** find what is already known
+
+```text
+noesis search TEXT [--project P]            # find records and resources; --briefing digest|synthesis for a briefing
+```
+
+**Setup:** install, configure and check noesis
+
+```text
+noesis doctor [--json]
+noesis config show|init [--json]
+noesis update check [--json]                # is this checkout behind its origin? (exit 0 always)
 noesis integrate claude-code install|uninstall [--settings F] [--yes]
 noesis integrate claude-code status [--settings F]
 noesis skills list | get NAME               # guides for agent skills
+noesis hook claude-code                     # stdin: Claude Code hook JSON (always exits 0)
 ```
 
 The hook reads JSON from stdin and exits silently. Other commands with results accept `--json` (a `{"ok": ..., "result" | "error": ...}` envelope) and
