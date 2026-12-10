@@ -30,6 +30,10 @@
   <img src="https://img.shields.io/badge/status-early%20development-orange" alt="Status: early development">
 </p>
 
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="A commit is captured by noesis, curated into a proposed decision record, and found again by noesis search in a later session" width="800">
+</p>
+
 Capture finished agent work, curate what is worth keeping, and store it as knowledge records.
 
 noesis watches coding-agent sessions (Claude Code today) for units of finished work such as
