@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Changed
 
 - Capture is state-based and on by default. Installing the hooks is the opt-in: the first hook of
@@ -43,6 +45,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Codex support: `noesis integrate codex install|uninstall|status` and `noesis hook codex` capture
+  Codex sessions (see ADR-0010). Codex runs the hooks only after you trust them with `/hooks`.
+- `NOESIS_CURATOR_AGENT` (`claude`, the default, or `codex`) chooses which agent CLI runs the
+  curator; `NOESIS_CURATOR_CODEX_BIN` names the Codex executable. The spend cap applies to Claude
+  only.
+- `install.sh --with-neo4j` generates a password, starts Neo4j with Docker on `127.0.0.1` and
+  initialises the store.
+- `noesis --help` shows a banner and groups the commands into Capture, Memory, Recall and Setup;
+  `-h` is a shortcut for `--help`.
 - `noesis capture runs` with no `--session` and no ambient session id lists the most recent
   journal entries of every session, newest first, instead of failing with
   `CAPTURE_202_SESSION_ID_MISSING`; it works from any folder. Each row shows time, repository,

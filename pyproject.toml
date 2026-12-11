@@ -1,6 +1,6 @@
 [project]
 name = "noesis"
-version = "0.1.1"
+version = "0.2.0"
 description = "Capture finished agent work, curate what is worth keeping, and store it as knowledge records."
 readme = "README.md"
 license = "MIT"
