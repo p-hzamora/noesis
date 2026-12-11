@@ -5,10 +5,11 @@ here; tests can pass replacement adapters through the keyword arguments instead 
 patching anything.
 """
 
-from .agent_hooks_handlers_builder import AgentHooksHandlers, build_agent_hooks
+from .agent_hooks_handlers_builder import AgentHooksHandlers, build_agent_hooks, build_codex_hooks
 from .capture_handlers_builder import (
     CAPTURE_FOLDER,
     LOCK_TIMEOUT_SECONDS,
+    CaptureAgentEnum,
     CaptureHandlers,
     build_capture,
     curate_brief_argv,
@@ -23,9 +24,9 @@ from .consolidation_handlers_builder import (
 from .curation_handlers_builder import (
     CURATION_FOLDER,
     CurationHandlers,
-    build_claude_curator,
     build_curation,
     build_curation_inbox,
+    build_curator,
     build_parked_listing,
     curation_system_prompt,
     open_curation,
@@ -59,6 +60,7 @@ from .skills_handlers_builder import SkillsHandlers, build_skills
 
 __all__ = [
     "AgentHooksHandlers",
+    "CaptureAgentEnum",
     "CaptureHandlers",
     "ConsolidationHandlers",
     "CurationHandlers",
@@ -71,11 +73,12 @@ __all__ = [
     "LOCK_TIMEOUT_SECONDS",
     "UPDATE_CHECK_TIMEOUT_SECONDS",
     "build_agent_hooks",
+    "build_codex_hooks",
     "build_catalog_availability_adapter",
     "build_resource_catalog_reader",
     "build_capture",
     "build_consolidation",
-    "build_claude_curator",
+    "build_curator",
     "build_curation",
     "build_curation_inbox",
     "build_diagnostics",

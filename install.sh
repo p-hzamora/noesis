@@ -188,7 +188,7 @@ install() {
         setup_neo4j "$bin_dir/noesis"
         say "next steps:"
         say "  1. noesis doctor"
-        say "  2. noesis integrate claude-code install --yes"
+        say "  2. noesis integrate claude-code install --yes  (or: noesis integrate codex install --yes)"
         return 0
     fi
     say "next steps (full guide: docs/install.md, \"First run\"):"

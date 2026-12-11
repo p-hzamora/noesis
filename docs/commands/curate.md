@@ -42,9 +42,11 @@ age_seconds}]}`; `curate retry --all` prints `{executed, tickets[], failed}`.
 
 | Variable | Default | |
 |---|---|---|
+| `NOESIS_CURATOR_AGENT` | `claude` | agent CLI that runs the curator: `claude` or `codex` |
 | `NOESIS_CURATOR_CLAUDE_BIN` | `claude` | the Claude Code executable |
-| `NOESIS_CURATOR_MODEL` | empty | model alias or id; empty uses Claude Code's default |
-| `NOESIS_CURATOR_MAX_BUDGET_USD` | `0.5` | spend cap of one run |
+| `NOESIS_CURATOR_CODEX_BIN` | `codex` | the Codex executable |
+| `NOESIS_CURATOR_MODEL` | empty | model alias or id; empty uses the agent's default |
+| `NOESIS_CURATOR_MAX_BUDGET_USD` | `0.5` | spend cap of one run (Claude only) |
 | `NOESIS_CURATOR_TIMEOUT_SECONDS` | `300` | time limit of one run |
 | `NOESIS_CURATOR_RETRY_SECONDS` | `30` | pause before the automatic retry |
 | `NOESIS_CURATOR_RELATED_LOOKUP` | `required` | `required` parks the brief when the lookup cannot answer; `off` gives the curator no related records |
@@ -54,7 +56,7 @@ age_seconds}]}`; `curate retry --all` prints `{executed, tickets[], failed}`.
 
 | Code | When | Do |
 |---|---|---|
-| `KNOWLEDGE_141_CURATOR_FAILED` | the curator is missing, timed out, failed or answered something unusable | check `NOESIS_CURATOR_CLAUDE_BIN`, then `curate retry` |
+| `KNOWLEDGE_141_CURATOR_FAILED` | the curator is missing, timed out, failed or answered something unusable | check `noesis doctor`, then `curate retry` |
 | `KNOWLEDGE_142_CURATION_INBOX_FAILED` | the local inbox cannot be read, written or locked | check the state dir; retry |
 | `KNOWLEDGE_241_CURATION_FAILED` | curation failed and its ticket is parked (metadata names the ticket and cause) | fix the cause, then `curate retry <ticket>` |
 | `KNOWLEDGE_242_PARKED_CURATION_NOT_FOUND` | no ticket has that id | `curate parked` |

@@ -19,7 +19,13 @@ from noesis.diagnostics.infrastructure.outbound.probes import SystemEnvironmentP
 from noesis.diagnostics.infrastructure.outbound.updates import GitCheckoutInspectorAdapter
 from noesis.exceptions import AgentSettingsInvalidError
 
-from .agent_hooks_handlers_builder import build_agent_hooks
+from .agent_hooks_handlers_builder import (
+    CODEX_HOOKS_FILE_NAME,
+    AgentHooksHandlers,
+    build_agent_hooks,
+    build_codex_hooks,
+)
+from .curator_factory import CuratorFactory, curator_factory
 from .knowledge_handlers_builder import registered_schema_step_names
 
 UPDATE_CHECK_TIMEOUT_SECONDS: float = (
@@ -65,6 +71,15 @@ def build_diagnostics(environment: Environment) -> RunDiagnosticsHandler:
     )
 
 
+async def _installed_events(handlers: AgentHooksHandlers) -> tuple[str, ...] | None:
+    """Events with a noesis hook; None when the agent's file cannot be read."""
+    try:
+        hooks: AgentHooksDto = await handlers.status.handle(GetAgentHooksStatusQuery())
+    except AgentSettingsInvalidError, OSError:
+        return None
+    return tuple(hooks.installed)
+
+
 async def run_diagnostics(
     environment: Environment, claude_code: ClaudeCodeSettings
 ) -> DiagnosticReportDto:
@@ -82,18 +97,21 @@ async def run_diagnostics(
         The diagnostics report.
     """
     settings_file: Path = claude_code.settings_file.expanduser()
-    installed_events: tuple[str, ...] | None
-    try:
-        hooks: AgentHooksDto = await build_agent_hooks(claude_code).status.handle(
-            GetAgentHooksStatusQuery()
-        )
-        installed_events = tuple(hooks.installed)
-    except AgentSettingsInvalidError, OSError:
-        installed_events = None
+    installed_events: tuple[str, ...] | None = await _installed_events(
+        build_agent_hooks(claude_code)
+    )
+    codex_home: Path = environment.codex.codex_home
+    codex_file: Path | None = codex_home / CODEX_HOOKS_FILE_NAME if codex_home.is_dir() else None
+    curator: CuratorFactory = curator_factory(environment)
     query = RunDiagnosticsQuery(
         env_file=environment.env_file,
         state_dir=environment.runtime.state_dir,
-        curator_binary=environment.curator.claude_bin,
+        curator_binary=curator.executable(environment),
+        curator_purpose=curator.purpose,
+        codex_hooks_file=codex_file,
+        installed_codex_events=(
+            await _installed_events(build_codex_hooks(codex_home)) if codex_file else None
+        ),
         hooks_settings_file=settings_file,
         installed_hook_events=installed_events,
         update_package_dir=installed_package_dir(),

@@ -7,7 +7,7 @@ flowchart TD
     stat["status [--settings P]"] --> sh[GetAgentHooksStatusHandler]
     cmdres["hook command: installed noesis on PATH,<br/>else python -m noesis (+ --env-file)"] --> inst
 
-    ih --> reg[ClaudeCodeSettingsAdapter]
+    ih --> reg[JsonHookSettingsAdapter]
     uh --> reg
     sh --> reg
     reg --> file[("~/.claude/settings.json<br/>or CLAUDE_CONFIG_DIR")]

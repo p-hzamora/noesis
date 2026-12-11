@@ -1,12 +1,15 @@
-"""The subset of Claude Code's hook JSON that noesis reads, tolerant to missing fields."""
+"""The subset of an agent's hook JSON that noesis reads, tolerant to missing fields.
+
+Claude Code and Codex send the same fields.
+"""
 
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class ClaudeCodeHookPayload(BaseModel):
-    """One hook invocation, as Claude Code sends it on stdin.
+class AgentHookPayload(BaseModel):
+    """One hook invocation, as the agent sends it on stdin.
 
     Attributes:
         session_id: The session.

@@ -9,3 +9,7 @@ Connect noesis to an agent. Flows: [hook](../workflows/hook-claude-code.md),
 | `integrate claude-code install` | Add the noesis hooks (Stop, SessionEnd, and the optional PostToolUse `git commit` fast path) to Claude Code's settings; other hooks are kept. Previews first, writes with `--yes`. Installing the hooks is the opt-in for capture ([ADR-0009](../adr/0009-state-based-capture.md)). |
 | `integrate claude-code uninstall` | Remove every noesis hook; other hooks are kept. Previews first, writes with `--yes`. |
 | `integrate claude-code status` | Show which noesis hooks are registered. |
+| `hook codex` | The same for one Codex hook event (Stop, SessionEnd). Prints `{}`, always exits 0. |
+| `integrate codex install` | Add the noesis hooks (Stop, SessionEnd) to Codex's `hooks.json`; other hooks are kept. Previews first, writes with `--yes`. Codex runs them only after you trust them with `/hooks` ([ADR-0010](../adr/0010-agent-neutral-capture-and-curation.md)). |
+| `integrate codex uninstall` | Remove every noesis hook from `hooks.json`; other hooks are kept. |
+| `integrate codex status` | Show which noesis hooks are registered. |

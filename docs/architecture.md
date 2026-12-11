@@ -147,7 +147,7 @@ An unreadable or empty file fails with `CORE_005_CURATOR_PROMPT_UNREADABLE`.
 ## Capture context
 
 ```text
-Claude Code hook JSON ─► infrastructure/inbound/claude_code (ACL: payload -> command)
+Claude Code hook JSON ─► infrastructure/inbound/agent_hook (ACL: payload -> command)
    PostToolUse git commit ─► RecordCommitHandler   (lock session, scan worktree HEADs, mark pending)
    every capture command  ─► ResolveSessionIdentityHandler (stored id; a pure query, the repo is registered by enable and record-commit) first
    Stop / SessionEnd      ─► FlushCaptureHandler   (lock session, rules, brief, publish)
@@ -168,8 +168,8 @@ FlushCaptureHandler, cheapest check first:
 | Transcript reader | `infrastructure/outbound/transcript/` | Claude Code JSONL: real work = Edit/Write or `git commit` (quote-aware); excerpt = prompts and prose only, 4 KB. |
 | Publishers | `infrastructure/outbound/publishing/` | Live spawns the curator with `os.posix_spawn(setsid=True)` and returns at once; the child writes `<brief>.result.json`. |
 | Journal | `infrastructure/outbound/journal/` | `<state>/capture/journal/<session>.jsonl`; `noesis capture runs` shows it with the curation results. |
-| Hook ACL | `infrastructure/inbound/claude_code/` | `ClaudeCodeHookPayload` (tolerant model of the hook JSON) and `route()`, which returns a `RecordCommitCommand` or `FlushCaptureCommand`, or None for irrelevant events. |
-| Agent hook registry | `application/ports/agent_hooks/`, `infrastructure/outbound/agent_hooks/` | `IAgentHookRegistry` (`status`, `plan`, `apply`) and `ClaudeCodeSettingsAdapter`; see the next section. |
+| Hook ACL | `infrastructure/inbound/agent_hook/` | `AgentHookPayload` (tolerant model of the hook JSON) and `route()`, which returns a `RecordCommitCommand` or `FlushCaptureCommand`, or None for irrelevant events. |
+| Agent hook registry | `application/ports/agent_hooks/`, `infrastructure/outbound/agent_hooks/` | `IAgentHookRegistry` (`status`, `plan`, `apply`) and `JsonHookSettingsAdapter`; see the next section. |
 
 Capture and Knowledge never import each other (import-linter "independence" contract);
 the work-brief contract in `shared_kernel/contracts/` is their only shared language.
@@ -177,18 +177,18 @@ the work-brief contract in `shared_kernel/contracts/` is their only shared langu
 ## Integration with agents
 
 ```text
-noesis integrate claude-code install|uninstall|status
+noesis integrate claude-code|codex install|uninstall|status
    integrate_commands (argv, --yes, hook command detection, formatting)
      └─► Install/UninstallAgentHooksHandler, GetAgentHooksStatusHandler   (no unit of work)
            └─► IAgentHookRegistry.plan(command | None) -> AgentHookPlanDto (before/after, diff)
                IAgentHookRegistry.apply(plan)          -> backup path
-                 └─► ClaudeCodeSettingsAdapter(settings_file): timestamped backup + atomic write
+                 └─► JsonHookSettingsAdapter(settings_file): timestamped backup + atomic write
 ```
 
 | Piece | Where | Notes |
 |---|---|---|
-| `noesis hook claude-code` | `interfaces/cli/commands/hook_commands.py` + Capture `infrastructure/inbound/claude_code/` | Inbound adapter. The CLI command keeps the process concerns: the `NOESIS_HOOK=1` guard (set for the curator's own run), reading stdin, exiting 0 always, the error log at `<state>/capture/hook-errors.log`, and dispatching to the handler. Payload model and router (the anti-corruption layer) live in Capture. |
-| `noesis integrate claude-code` | `commands/integrate_commands.py`, Capture `application/handlers/` and `infrastructure/outbound/agent_hooks/` | Adds, removes, or reports the three hooks in Claude Code's settings. Preview by default, `--yes` writes after a timestamped backup; foreign hooks are never touched. The CLI does no file I/O. `claude_code_hook_settings.py` holds `HOOK_SPECS` and the pure `with_noesis`/`without_noesis`/`installed_commands` functions. |
+| `noesis hook claude-code` | `interfaces/cli/commands/hook_commands.py` + Capture `infrastructure/inbound/agent_hook/` | Inbound adapter. The CLI command keeps the process concerns: the `NOESIS_HOOK=1` guard (set for the curator's own run), reading stdin, exiting 0 always, the error log at `<state>/capture/hook-errors.log`, and dispatching to the handler. Payload model and router (the anti-corruption layer) live in Capture. |
+| `noesis integrate claude-code` | `commands/integrate_commands.py`, Capture `application/handlers/` and `infrastructure/outbound/agent_hooks/` | Adds, removes, or reports the three hooks in Claude Code's settings. Preview by default, `--yes` writes after a timestamped backup; foreign hooks are never touched. The CLI does no file I/O. `hook_settings.py` holds one `HookDialect` per agent (Claude Code, Codex) and the pure `with_noesis`/`without_noesis`/`installed_commands` functions. |
 | Settings location | `core/configurations/claude_code_settings.py` | `ClaudeCodeSettings.config_dir` (`CLAUDE_CONFIG_DIR`, default `~/.claude`); `settings_file` is `<config_dir>/settings.json`. Bounded contexts cannot import `noesis.core`, so `bootstrap.build_agent_hooks` injects the resolved path; `--settings` overrides it. |
 | `noesis doctor` | `commands/doctor_commands.py`, `noesis/diagnostics/` | `bootstrap.run_diagnostics` builds a `RunDiagnosticsQuery` of primitives (env file, state dir, curator binary, installed hook events from `GetAgentHooksStatusQuery`); `RunDiagnosticsHandler` applies the rules through `IEnvironmentProbe`; `format_report` renders the text. An unreadable agent settings file becomes a failed `claude_code_hooks` check. The `graph_store` check (after `claude_code_hooks`; `IGraphStoreProbe` over the shared Neo4j client, built only when `NOESIS_NEO4J_PASSWORD` is set) reports reachability and the applied schema steps against the names the composition root passes from `registered_schema_step_names()`: unreachable, rejected credentials or a missing step fail it, an unset password is a warning, so existing exit codes hold. The last check, `update`, is warn-only (always `ok`, so the exit code is unchanged; `warning: true` and a `warn` line, with the fix command as next step when there is one, for every verdict except `up_to_date`); it uses the same handler as `noesis update check` with a 3 s budget. |
 | `noesis update check` | `commands/update_commands.py`, `noesis/diagnostics/` | `bootstrap.run_update_check` hands the installed package folder to `CheckForUpdateHandler`; `ICheckoutInspector` (`GitCheckoutInspectorAdapter`, `git` through asyncio subprocesses, 15 s budget, never raises) returns a `CheckoutSnapshot`, and the pure `assess_update` picks `up_to_date`, `behind`, `ahead`, `diverged` or `unknown`. Exit 0 for every verdict. When origin's commit is not in the local object store the adapter fetches objects only (`--no-write-fetch-head --refmap=`: no refs, no worktree change) to compare histories; see ADR-0001 Amendment 4. |

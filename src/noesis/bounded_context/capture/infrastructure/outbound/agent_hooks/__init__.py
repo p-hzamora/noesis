@@ -1,21 +1,29 @@
-"""Agent hook registries."""
+"""Agent hook registration."""
 
-from .claude_code_hook_settings import (
+from .hook_settings import (
+    CLAUDE_CODE_DIALECT,
+    CODEX_DIALECT,
+    CODEX_HOOK_SUBCOMMAND,
     HOOK_SPECS,
     HOOK_SUBCOMMAND,
+    HookDialect,
     HookSpec,
     installed_commands,
     is_noesis_handler,
     with_noesis,
     without_noesis,
 )
-from .claude_code_settings_adapter import ClaudeCodeSettingsAdapter
+from .json_hook_settings_adapter import JsonHookSettingsAdapter
 
 __all__ = [
-    "ClaudeCodeSettingsAdapter",
+    "CLAUDE_CODE_DIALECT",
+    "CODEX_DIALECT",
+    "CODEX_HOOK_SUBCOMMAND",
     "HOOK_SPECS",
     "HOOK_SUBCOMMAND",
+    "HookDialect",
     "HookSpec",
+    "JsonHookSettingsAdapter",
     "installed_commands",
     "is_noesis_handler",
     "with_noesis",

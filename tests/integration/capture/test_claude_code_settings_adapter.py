@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from noesis.bounded_context.capture.infrastructure.outbound.agent_hooks import (
-    ClaudeCodeSettingsAdapter,
+    JsonHookSettingsAdapter,
 )
 from noesis.exceptions import (
     AgentSettingsInvalidError,
@@ -20,7 +20,7 @@ COMMAND: str = "/opt/noesis hook claude-code"
 async def test_plan_apply_status_and_removal_round_trip(tmp_path: Path) -> None:
     path: Path = tmp_path / "settings.json"
     path.write_text('{"model": "opus"}', encoding="utf-8")
-    registry = ClaudeCodeSettingsAdapter(path)
+    registry = JsonHookSettingsAdapter(path)
 
     plan = await registry.plan(COMMAND)
     assert plan.changed
@@ -44,7 +44,7 @@ async def test_plan_apply_status_and_removal_round_trip(tmp_path: Path) -> None:
 
 async def test_a_missing_file_is_created_without_a_backup(tmp_path: Path) -> None:
     path: Path = tmp_path / "new" / "settings.json"
-    registry = ClaudeCodeSettingsAdapter(path)
+    registry = JsonHookSettingsAdapter(path)
 
     backup: str | None = await registry.apply(await registry.plan(COMMAND))
 
@@ -58,7 +58,7 @@ async def test_an_invalid_file_is_reported_and_left_alone(tmp_path: Path, conten
     path.write_text(content, encoding="utf-8")
 
     with pytest.raises(AgentSettingsInvalidError):
-        await ClaudeCodeSettingsAdapter(path).plan(COMMAND)
+        await JsonHookSettingsAdapter(path).plan(COMMAND)
 
     assert path.read_text() == content
 
@@ -67,4 +67,4 @@ async def test_a_blank_file_reads_as_empty(tmp_path: Path) -> None:
     path: Path = tmp_path / "settings.json"
     path.write_text("  \n", encoding="utf-8")
 
-    assert (await ClaudeCodeSettingsAdapter(path).status()).installed == {}
+    assert (await JsonHookSettingsAdapter(path).status()).installed == {}

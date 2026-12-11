@@ -36,7 +36,7 @@
 
 Capture finished agent work, curate what is worth keeping, and store it as knowledge records.
 
-noesis watches coding-agent sessions (Claude Code today) for units of finished work such as
+noesis watches coding-agent sessions (Claude Code and Codex) for units of finished work such as
 git commits. It asks an LLM curator which decisions, gotchas, and outcomes are worth
 remembering, and stores them as proposed records in a Neo4j knowledge store, with the commits
 and the session as sources. Capture never accepts a record; a person reviews them.
@@ -66,15 +66,15 @@ changed). It then installs the agent skill with `noesis skills install`. From a 
 `./install.sh` installs that checkout; `make install` does an editable install for
 development. Options and uninstalling: [docs/install.md](docs/install.md).
 
-## Use it from Claude Code
+## Use it from your agent
 
 ```bash
 noesis skills install                         # teach agents the CLI (install.sh already ran it; or: npx skills add p-hzamora/noesis --skill noesis -g)
 noesis skills status                          # after upgrading: is the installed skill current?
-noesis integrate claude-code install          # preview the hooks diff for ~/.claude/settings.json
-noesis integrate claude-code install --yes    # write it (a timestamped backup is kept)
-noesis doctor
 ```
+
+Then install the hooks for your agent ([Claude Code](#claude-code) or [Codex](#codex)) and run
+`noesis doctor`.
 
 Installing the hooks is the opt-in: capture is on by default. The first hook of a session
 inside a git repository starts a live capture session (`capture.auto_enable`, env
@@ -82,11 +82,31 @@ inside a git repository starts a live capture session (`capture.auto_enable`, en
 `noesis capture off` keeps a session off. At each Stop and SessionEnd hook noesis compares the
 worktree HEADs with the session's baseline and records every new commit, whatever tool made it
 (see [ADR-0009](docs/adr/0009-state-based-capture.md)). `noesis capture runs --session <id>`
-shows what happened. Each hand-over runs one `claude -p` curator call; set
+shows what happened. Each hand-over runs one [curator](#the-curator) call; set
 `NOESIS_CAPTURE_AUTO_ENABLE=false` to opt out globally. `noesis capture on` remains for
 `--mode dry-run`, `--parent` sub-agents and forcing a session on.
 
-`noesis integrate claude-code uninstall --yes` removes every noesis hook and nothing else.
+### Claude Code
+
+```bash
+noesis integrate claude-code install          # preview the hooks diff for ~/.claude/settings.json
+noesis integrate claude-code install --yes    # write it (a timestamped backup is kept)
+noesis integrate claude-code uninstall --yes  # remove every noesis hook and nothing else
+```
+
+### Codex
+
+```bash
+noesis integrate codex install          # preview the hooks diff for ~/.codex/hooks.json
+noesis integrate codex install --yes    # write it, then trust the hooks with /hooks inside Codex
+noesis integrate codex uninstall --yes  # remove every noesis hook and nothing else
+```
+
+### The curator
+
+Claude Code judges what is worth keeping by default. To use Codex instead, set
+`NOESIS_CURATOR_AGENT=codex` in `~/.config/noesis/.env`. It works for any captured agent
+([ADR-0010](docs/adr/0010-agent-neutral-capture-and-curation.md)).
 
 ## Configuration
 
@@ -146,8 +166,10 @@ noesis config show|init [--json]
 noesis update check [--json]                # is this checkout behind its origin? (exit 0 always)
 noesis integrate claude-code install|uninstall [--settings F] [--yes]
 noesis integrate claude-code status [--settings F]
+noesis integrate codex install|uninstall|status [--settings F] [--yes]
 noesis skills list | get NAME               # guides for agent skills
 noesis hook claude-code                     # stdin: Claude Code hook JSON (always exits 0)
+noesis hook codex                           # stdin: Codex hook JSON (always exits 0)
 ```
 
 The hook reads JSON from stdin and exits silently. Other commands with results accept `--json` (a `{"ok": ..., "result" | "error": ...}` envelope) and

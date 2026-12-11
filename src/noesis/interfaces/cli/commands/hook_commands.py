@@ -16,23 +16,28 @@ from noesis.bounded_context.capture.application.handlers.commands import (
     RecordNewCommitsCommand,
 )
 from noesis.bounded_context.capture.application.handlers.queries import ResolveSessionIdentityQuery
-from noesis.bounded_context.capture.infrastructure.inbound.claude_code import (
+from noesis.bounded_context.capture.infrastructure.inbound.agent_hook import (
+    AgentHookPayload,
     CaptureCommand,
-    ClaudeCodeHookPayload,
     route,
 )
 from noesis.core import (
     Environment,
     default_state_dir,
 )
-from noesis.interfaces.cli.bootstrap import CAPTURE_FOLDER, CaptureHandlers, build_capture
+from noesis.interfaces.cli.bootstrap import (
+    CAPTURE_FOLDER,
+    CaptureAgentEnum,
+    CaptureHandlers,
+    build_capture,
+)
 from noesis.interfaces.cli.state import cli_state
 
 RECURSION_GUARD: str = "NOESIS_HOOK"
 ERROR_LOG: str = "hook-errors.log"
 
 hook_app: typer.Typer = typer.Typer(
-    help="Entry points for agent hooks (read the hook JSON on stdin, print nothing, always exit 0).",
+    help="Entry points for agent hooks (read the hook JSON on stdin, always exit 0).",
     no_args_is_help=True,
 )
 
@@ -78,20 +83,34 @@ def _log_failure(environment: Environment | None, error: BaseException) -> None:
         pass
 
 
-@hook_app.command("claude-code")
-def claude_code(context: typer.Context) -> None:
-    """Handle one Claude Code hook event (PostToolUse git commit, Stop, SessionEnd)."""
-    if os.environ.get(RECURSION_GUARD) == "1":  # the curator's own Claude run: do nothing
+def _handle(context: typer.Context, agent: CaptureAgentEnum) -> None:
+    """Read one hook payload from stdin and run what it asks for; never raise."""
+    if os.environ.get(RECURSION_GUARD) == "1":  # the curator's own agent run: do nothing
         return
     environment: Environment | None = None
     try:
-        payload = ClaudeCodeHookPayload.model_validate(json.load(sys.stdin))
+        payload = AgentHookPayload.model_validate(json.load(sys.stdin))
         command: CaptureCommand | None = route(payload)
         if command is None:
             return
         environment = cli_state(context).environment()
-        asyncio.run(_dispatch(build_capture(environment), command, payload.cwd, environment))
+        asyncio.run(_dispatch(build_capture(environment, agent), command, payload.cwd, environment))
     except json.JSONDecodeError, ValidationError:
         return  # not a payload we understand: ignore silently
     except Exception as error:
         _log_failure(environment, error)
+
+
+@hook_app.command("claude-code")
+def claude_code(context: typer.Context) -> None:
+    """Handle one Claude Code hook event (PostToolUse git commit, Stop, SessionEnd)."""
+    _handle(context, CaptureAgentEnum.CLAUDE_CODE)
+
+
+@hook_app.command("codex")
+def codex(context: typer.Context) -> None:
+    """Handle one Codex hook event (Stop, SessionEnd)."""
+    try:
+        _handle(context, CaptureAgentEnum.CODEX)
+    finally:
+        sys.stdout.write("{}\n")  # a Codex Stop hook expects JSON on stdout

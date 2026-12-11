@@ -2,7 +2,9 @@
 
 import os
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 from noesis.bounded_context.capture.application.handlers.commands import (
@@ -18,6 +20,7 @@ from noesis.bounded_context.capture.application.handlers.queries import (
     ListRecentCaptureRunsHandler,
     ResolveSessionIdentityHandler,
 )
+from noesis.bounded_context.capture.application.ports.transcript import ITranscriptReader
 from noesis.bounded_context.capture.application.ports.uow import ICaptureUnitOfWork
 from noesis.bounded_context.capture.application.services.identity import SessionIdentityResolver
 from noesis.bounded_context.capture.application.services.journaling import CaptureJournalRecorder
@@ -59,6 +62,7 @@ from noesis.bounded_context.capture.infrastructure.outbound.registry import (
 )
 from noesis.bounded_context.capture.infrastructure.outbound.transcript import (
     ClaudeCodeTranscriptReaderAdapter,
+    CodexTranscriptReaderAdapter,
 )
 from noesis.bounded_context.capture.infrastructure.outbound.vcs import GitCliVcsReaderAdapter
 from noesis.core import Environment
@@ -117,11 +121,27 @@ def curate_brief_argv(environment: Environment, brief_file: Path) -> list[str]:
     ]
 
 
-def build_capture(environment: Environment) -> CaptureHandlers:
+class CaptureAgentEnum(StrEnum):
+    """The agent whose sessions are captured."""
+
+    CLAUDE_CODE = "claude-code"
+    CODEX = "codex"
+
+
+TRANSCRIPT_READERS: Mapping[CaptureAgentEnum, type[ITranscriptReader]] = {
+    CaptureAgentEnum.CLAUDE_CODE: ClaudeCodeTranscriptReaderAdapter,
+    CaptureAgentEnum.CODEX: CodexTranscriptReaderAdapter,
+}
+
+
+def build_capture(
+    environment: Environment, agent: CaptureAgentEnum = CaptureAgentEnum.CLAUDE_CODE
+) -> CaptureHandlers:
     """Wire the Capture handlers for `environment`.
 
     Args:
         environment: Loaded settings.
+        agent: Whose transcripts the flush reads.
 
     Returns:
         The wired handlers.
@@ -197,7 +217,7 @@ def build_capture(environment: Environment) -> CaptureHandlers:
         ),
         flush=FlushCaptureHandler(
             uow_factory=unit_of_work,
-            transcripts=ClaudeCodeTranscriptReaderAdapter(),
+            transcripts=TRANSCRIPT_READERS[agent](),
             vcs=vcs,
             publishers=publishers,
             clock=clock,

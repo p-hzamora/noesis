@@ -1,4 +1,4 @@
-"""`noesis integrate claude-code` output."""
+"""`noesis integrate <agent>` output."""
 
 from abc import ABC
 
@@ -49,7 +49,7 @@ class IntegrationResponse(IntegrationBaseResponse):
             lines.append(
                 f"wrote {self.settings_file}" + (f" (backup: {self.backup})" if self.backup else "")
             )
-            lines.append("Restart Claude Code sessions so they load the hooks.")
+            lines.append("Restart agent sessions so they load the hooks.")
         else:
             lines.append("Preview only. Re-run with --yes to write this change.")
         lines += self._installed_lines()

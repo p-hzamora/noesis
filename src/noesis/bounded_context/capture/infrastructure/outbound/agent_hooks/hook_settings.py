@@ -1,6 +1,8 @@
-"""Pure functions that add, remove and inspect noesis hooks in a Claude Code settings object.
+"""Pure functions that add, remove and inspect noesis hooks in an agent's hook settings object.
 
-Only handlers whose command runs `noesis … hook claude-code` are ever touched; every other
+Claude Code (`settings.json`) and Codex (`hooks.json`) share the `{"hooks": {event: [...]}}`
+shape; a `HookDialect` says what differs. Only handlers whose command runs
+`noesis … hook <agent>` of that dialect are ever touched; every other
 hook, matcher and setting is preserved exactly. Installing twice gives the same result.
 """
 
@@ -13,6 +15,7 @@ from noesis.shared_kernel.domain import (
 )
 
 HOOK_SUBCOMMAND: str = "hook claude-code"
+CODEX_HOOK_SUBCOMMAND: str = "hook codex"
 PROGRAM_MARKER: str = "noesis"
 
 
@@ -21,16 +24,31 @@ class HookSpec:
     """One hook noesis registers.
 
     Attributes:
-        event: Claude Code event name.
+        event: Agent event name.
         matcher: Tool matcher for tool events.
         condition: Permission-rule filter (`if`), evaluated by Claude Code on tool events only.
-        run_async: Whether Claude Code runs it in the background.
+        run_async: Whether the agent runs it in the background.
+        timeout_seconds: Time limit written to the handler; None keeps the agent's default.
     """
 
     event: str
     matcher: str | None
     condition: str | None
     run_async: bool
+    timeout_seconds: int | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HookDialect:
+    """The hooks noesis registers for one agent.
+
+    Attributes:
+        subcommand: The `noesis` subcommand the hooks run; it identifies our handlers.
+        specs: One entry per registered hook.
+    """
+
+    subcommand: str
+    specs: tuple[HookSpec, ...]
 
 
 HOOK_SPECS: tuple[HookSpec, ...] = (
@@ -42,15 +60,28 @@ HOOK_SPECS: tuple[HookSpec, ...] = (
 )
 
 
-def is_noesis_handler(handler: JsonValue) -> bool:
-    """Whether a hook handler entry runs `noesis … hook claude-code`."""
+CLAUDE_CODE_DIALECT: HookDialect = HookDialect(subcommand=HOOK_SUBCOMMAND, specs=HOOK_SPECS)
+
+CODEX_DIALECT: HookDialect = HookDialect(
+    subcommand=CODEX_HOOK_SUBCOMMAND,
+    specs=(
+        HookSpec(event="Stop", matcher=None, condition=None, run_async=False),
+        HookSpec(  # Codex gives SessionEnd 1s by default and allows 3
+            event="SessionEnd", matcher=None, condition=None, run_async=False, timeout_seconds=3
+        ),
+    ),
+)
+
+
+def is_noesis_handler(handler: JsonValue, dialect: HookDialect = CLAUDE_CODE_DIALECT) -> bool:
+    """Whether a hook handler entry runs `noesis … hook <agent>` of `dialect`."""
     if not isinstance(handler, dict):
         return False
     command: JsonValue = handler.get("command")
-    return isinstance(command, str) and PROGRAM_MARKER in command and HOOK_SUBCOMMAND in command
+    return isinstance(command, str) and PROGRAM_MARKER in command and dialect.subcommand in command
 
 
-def without_noesis(settings: JsonObject) -> JsonObject:
+def without_noesis(settings: JsonObject, dialect: HookDialect = CLAUDE_CODE_DIALECT) -> JsonObject:
     """A copy of `settings` with every noesis handler removed and emptied containers dropped."""
     result: JsonObject = copy.deepcopy(settings)
     hooks: JsonValue = result.get("hooks")
@@ -63,7 +94,11 @@ def without_noesis(settings: JsonObject) -> JsonObject:
         kept_groups: list[JsonValue] = []
         for group in groups:
             if isinstance(group, dict) and isinstance(group.get("hooks"), list):
-                handlers: list[JsonValue] = [h for h in group["hooks"] if not is_noesis_handler(h)]  # type: ignore[union-attr]
+                handlers: list[JsonValue] = [
+                    h
+                    for h in group["hooks"]  # type: ignore[union-attr]
+                    if not is_noesis_handler(h, dialect)
+                ]
                 if not handlers:
                     continue
                 group = {**group, "hooks": handlers}
@@ -77,18 +112,22 @@ def without_noesis(settings: JsonObject) -> JsonObject:
     return result
 
 
-def with_noesis(settings: JsonObject, command: str) -> JsonObject:
-    """A copy of `settings` with exactly one noesis handler per `HOOK_SPECS` entry."""
-    result: JsonObject = without_noesis(settings)
+def with_noesis(
+    settings: JsonObject, command: str, dialect: HookDialect = CLAUDE_CODE_DIALECT
+) -> JsonObject:
+    """A copy of `settings` with exactly one noesis handler per spec of `dialect`."""
+    result: JsonObject = without_noesis(settings, dialect)
     hooks: JsonValue = result.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         hooks = result["hooks"] = {}
-    for spec in HOOK_SPECS:
+    for spec in dialect.specs:
         handler: JsonObject = {"type": "command", "command": command}
         if spec.condition:
             handler["if"] = spec.condition
         if spec.run_async:
             handler["async"] = True
+        if spec.timeout_seconds:
+            handler["timeout"] = spec.timeout_seconds
         group: JsonObject = {"hooks": [handler]}
         if spec.matcher:
             group = {"matcher": spec.matcher, **group}
@@ -98,7 +137,9 @@ def with_noesis(settings: JsonObject, command: str) -> JsonObject:
     return result
 
 
-def installed_commands(settings: JsonObject) -> dict[str, list[str]]:
+def installed_commands(
+    settings: JsonObject, dialect: HookDialect = CLAUDE_CODE_DIALECT
+) -> dict[str, list[str]]:
     """Event name -> noesis commands registered for it."""
     found: dict[str, list[str]] = {}
     hooks: JsonValue = settings.get("hooks")
@@ -106,6 +147,6 @@ def installed_commands(settings: JsonObject) -> dict[str, list[str]]:
         for group in groups if isinstance(groups, list) else []:
             handlers: JsonValue = group.get("hooks") if isinstance(group, dict) else None
             for handler in handlers if isinstance(handlers, list) else []:
-                if is_noesis_handler(handler) and isinstance(handler, dict):
+                if is_noesis_handler(handler, dialect) and isinstance(handler, dict):
                     found.setdefault(event, []).append(str(handler.get("command")))
     return found

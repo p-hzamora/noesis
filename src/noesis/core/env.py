@@ -23,6 +23,7 @@ from .configurations import (
     CaptureSettings,
     ClaudeCodeSettings,
     CodexSettings,
+    CuratorAgentEnum,
     CuratorRelatedLookupEnum,
     CuratorSettings,
     ImportSettings,
@@ -137,6 +138,7 @@ def _load[S: AppBaseSettings](
 __all__ = [
     "ClaudeCodeSettings",
     "CodexSettings",
+    "CuratorAgentEnum",
     "CuratorRelatedLookupEnum",
     "Environment",
     "KnowledgeSettings",

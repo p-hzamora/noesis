@@ -3,6 +3,7 @@
 from .env import (
     ClaudeCodeSettings,
     CodexSettings,
+    CuratorAgentEnum,
     CuratorRelatedLookupEnum,
     Environment,
     SessionIdentitySettings,
@@ -16,6 +17,7 @@ from .repo_config import resolve_env_file
 __all__ = [
     "ClaudeCodeSettings",
     "CodexSettings",
+    "CuratorAgentEnum",
     "CuratorRelatedLookupEnum",
     "Environment",
     "SessionIdentitySettings",

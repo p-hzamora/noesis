@@ -20,13 +20,23 @@ class CuratorRelatedLookupEnum(StrEnum):
     OFF = "off"
 
 
+class CuratorAgentEnum(StrEnum):
+    """Which agent CLI runs the curator."""
+
+    CLAUDE = "claude"
+    CODEX = "codex"
+
+
 class CuratorSettings(AppBaseSettings):
     """Curator run settings.
 
     Attributes:
+        agent: Agent CLI that runs the curator: `claude` (default) or `codex`
+            (`NOESIS_CURATOR_AGENT`).
         claude_bin: The `claude` executable (`NOESIS_CURATOR_CLAUDE_BIN`).
-        model: Model alias or id; empty uses the Claude Code default (`NOESIS_CURATOR_MODEL`).
-        max_budget_usd: Spend cap for one run (`NOESIS_CURATOR_MAX_BUDGET_USD`).
+        codex_bin: The `codex` executable (`NOESIS_CURATOR_CODEX_BIN`).
+        model: Model alias or id; empty uses the agent's default (`NOESIS_CURATOR_MODEL`).
+        max_budget_usd: Spend cap for one Claude run (`NOESIS_CURATOR_MAX_BUDGET_USD`).
         timeout_seconds: Time limit for one run (`NOESIS_CURATOR_TIMEOUT_SECONDS`).
         retry_seconds: Pause before the single automatic retry (`NOESIS_CURATOR_RETRY_SECONDS`).
         related_lookup: `required` (default) or `off`: whether curated ingestion looks up
@@ -37,7 +47,9 @@ class CuratorSettings(AppBaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="NOESIS_CURATOR_")
 
+    agent: CuratorAgentEnum = CuratorAgentEnum.CLAUDE
     claude_bin: str = "claude"
+    codex_bin: str = "codex"
     model: str = ""
     max_budget_usd: float = Field(default=0.5, gt=0)
     timeout_seconds: float = Field(default=300.0, gt=0)

@@ -1,4 +1,4 @@
-"""`IAgentHookRegistry` over Claude Code's `settings.json`."""
+"""`IAgentHookRegistry` over an agent's JSON hook file (`settings.json`, `hooks.json`)."""
 
 import difflib
 import json
@@ -16,16 +16,23 @@ from noesis.shared_kernel.domain import (
 )
 from noesis.shared_kernel.infrastructure.outbound.persistence import write_text_atomic
 
-from .claude_code_hook_settings import HOOK_SPECS, installed_commands, with_noesis, without_noesis
+from .hook_settings import (
+    CLAUDE_CODE_DIALECT,
+    HookDialect,
+    installed_commands,
+    with_noesis,
+    without_noesis,
+)
 
 BACKUP_SUFFIX: str = ".noesis-backup-"
 
 
-class ClaudeCodeSettingsAdapter(IAgentHookRegistry):
-    """Edits one Claude Code settings file; a missing file reads as an empty object."""
+class JsonHookSettingsAdapter(IAgentHookRegistry):
+    """Edits one agent hook file; a missing file reads as an empty object."""
 
-    def __init__(self, settings_file: Path) -> None:
+    def __init__(self, settings_file: Path, dialect: HookDialect = CLAUDE_CODE_DIALECT) -> None:
         self._settings_file: Path = settings_file
+        self._dialect: HookDialect = dialect
 
     def _read(self) -> tuple[JsonObject, str]:
         """The settings object and its original text (`{}` and "" when the file is missing).
@@ -58,18 +65,22 @@ class ClaudeCodeSettingsAdapter(IAgentHookRegistry):
     async def status(self) -> AgentHooksDto:
         """The registered noesis hooks and the events that still lack one."""
         current, _ = self._read()
-        installed: dict[str, list[str]] = installed_commands(current)
+        installed: dict[str, list[str]] = installed_commands(current, self._dialect)
         return AgentHooksDto(
             settings_file=str(self._settings_file),
             installed=installed,
-            missing_events=[spec.event for spec in HOOK_SPECS if spec.event not in installed],
+            missing_events=[
+                spec.event for spec in self._dialect.specs if spec.event not in installed
+            ],
         )
 
     async def plan(self, command: str | None) -> AgentHookPlanDto:
         """The change that registers `command` for every hook, or removes the hooks when None."""
         current, text = self._read()
         target: JsonObject = (
-            without_noesis(current) if command is None else with_noesis(current, command)
+            without_noesis(current, self._dialect)
+            if command is None
+            else with_noesis(current, command, self._dialect)
         )
         after: str = self._render(target)
         changed: bool = after != self._render(current)
@@ -85,8 +96,8 @@ class ClaudeCodeSettingsAdapter(IAgentHookRegistry):
             changed=changed,
             diff=diff if changed else "",
             after_text=after,
-            installed_before=installed_commands(current),
-            installed_after=installed_commands(target),
+            installed_before=installed_commands(current, self._dialect),
+            installed_after=installed_commands(target, self._dialect),
         )
 
     async def apply(self, plan: AgentHookPlanDto) -> str | None:

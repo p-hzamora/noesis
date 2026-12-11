@@ -8,16 +8,16 @@ from noesis.bounded_context.capture.application.handlers.commands import (
     FlushCaptureCommand,
     RecordCommitCommand,
 )
-from noesis.bounded_context.capture.infrastructure.inbound.claude_code import (
-    ClaudeCodeHookPayload,
+from noesis.bounded_context.capture.infrastructure.inbound.agent_hook import (
+    AgentHookPayload,
     route,
 )
 
 pytestmark = pytest.mark.unit
 
 
-def _payload(**fields: object) -> ClaudeCodeHookPayload:
-    return ClaudeCodeHookPayload.model_validate({"session_id": "s1", "cwd": "/repo", **fields})
+def _payload(**fields: object) -> AgentHookPayload:
+    return AgentHookPayload.model_validate({"session_id": "s1", "cwd": "/repo", **fields})
 
 
 def test_a_bash_git_commit_becomes_record_commit() -> None:
@@ -56,7 +56,7 @@ def test_turn_and_session_end_become_flush(event: str, final: bool) -> None:
 
 
 def test_unknown_fields_are_ignored_and_missing_ones_default() -> None:
-    payload = ClaudeCodeHookPayload.model_validate({"extra": 1})
+    payload = AgentHookPayload.model_validate({"extra": 1})
 
     assert (payload.session_id, payload.command, payload.transcript_path) == ("", None, None)
 

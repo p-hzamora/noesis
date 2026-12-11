@@ -23,6 +23,9 @@ class RunDiagnosticsQuery(FrozenObject):
         env_file: The `.env` file in use (it may not exist).
         state_dir: Folder for noesis state (it may not exist yet).
         curator_binary: Executable that runs the curator.
+        curator_purpose: Which CLI that is, for the next step when it is missing.
+        codex_hooks_file: Codex hooks file to report on; None (no Codex here) skips the check.
+        installed_codex_events: As `installed_hook_events`, for the Codex file.
         hooks_settings_file: Agent settings file whose hooks were inspected.
         installed_hook_events: Events with a noesis hook, or None when the settings file
             could not be read.
@@ -38,6 +41,9 @@ class RunDiagnosticsQuery(FrozenObject):
     curator_binary: str
     hooks_settings_file: Path
     installed_hook_events: tuple[str, ...] | None
+    curator_purpose: str = "the Claude Code CLI runs the curator"
+    codex_hooks_file: Path | None = None
+    installed_codex_events: tuple[str, ...] | None = None
     update_package_dir: Path | None = None
     graph_store_steps: tuple[str, ...] = ()
     graph_store_configured: bool = True
@@ -63,10 +69,9 @@ class RunDiagnosticsHandler(IHandler[RunDiagnosticsQuery, DiagnosticReportDto]):
             self._check_config_file(action.env_file),
             self._check_state_dir(action.state_dir),
             self._check_executable("git", "git", "needed to read commits"),
-            self._check_executable(
-                "curator", action.curator_binary, "the Claude Code CLI runs the curator"
-            ),
+            self._check_executable("curator", action.curator_binary, action.curator_purpose),
             self._check_agent_hooks(action.hooks_settings_file, action.installed_hook_events),
+            *self._check_codex_hooks(action),
             *await self._check_graph_store(action),
             *await self._check_update(action),
         )
@@ -192,25 +197,40 @@ class RunDiagnosticsHandler(IHandler[RunDiagnosticsQuery, DiagnosticReportDto]):
 
     @staticmethod
     def _check_agent_hooks(
-        settings_file: Path, installed_events: tuple[str, ...] | None
+        settings_file: Path,
+        installed_events: tuple[str, ...] | None,
+        name: str = "claude_code_hooks",
+        agent: str = "Claude Code",
+        command: str = "noesis integrate claude-code",
     ) -> DiagnosticCheckDto:
-        """Informational: capture from Claude Code needs the hooks; other uses do not."""
+        """Informational: capture from the agent needs the hooks; other uses do not."""
         if installed_events is None:
             return DiagnosticCheckDto(
-                name="claude_code_hooks",
+                name=name,
                 ok=False,
                 detail=f"{settings_file} is not valid JSON",
-                next_step=f"Fix {settings_file}, then run `noesis integrate claude-code status`.",
+                next_step=f"Fix {settings_file}, then run `{command} status`.",
             )
         if installed_events:
             return DiagnosticCheckDto(
-                name="claude_code_hooks",
-                ok=True,
-                detail=f"installed: {', '.join(sorted(installed_events))}",
+                name=name, ok=True, detail=f"installed: {', '.join(sorted(installed_events))}"
             )
         return DiagnosticCheckDto(
-            name="claude_code_hooks",
+            name=name,
             ok=True,
-            detail="not installed (capture from Claude Code is off)",
-            next_step="Run `noesis integrate claude-code install` to enable capture.",
+            detail=f"not installed (capture from {agent} is off)",
+            next_step=f"Run `{command} install` to enable capture.",
+        )
+
+    def _check_codex_hooks(self, action: RunDiagnosticsQuery) -> tuple[DiagnosticCheckDto, ...]:
+        if action.codex_hooks_file is None:
+            return ()
+        return (
+            self._check_agent_hooks(
+                action.codex_hooks_file,
+                action.installed_codex_events,
+                name="codex_hooks",
+                agent="Codex",
+                command="noesis integrate codex",
+            ),
         )

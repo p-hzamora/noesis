@@ -2,7 +2,7 @@
 
 The composition root of curation: it hands the process manager C2's capture and revise handlers
 and C4's `ProposeAssertion` (never an accept handler: capture never accepts, Q-002), gives the
-runner the Claude CLI curator and Retrieval's related-record adapter, and puts the inbox under
+runner the configured agent's curator and Retrieval's related-record adapter, and puts the inbox under
 `<state_dir>/knowledge/curation/`. Tests pass replacement adapters as keyword arguments.
 
 `curate parked` and `curate retry --all` without `--yes` read only the inbox (`build_parked_listing`),
@@ -59,7 +59,6 @@ from noesis.bounded_context.knowledge.domain.value_objects import (
     WorkBrief,
 )
 from noesis.bounded_context.knowledge.infrastructure.outbound.curation import (
-    ClaudeCliCuratorAdapter,
     JsonFileCurationInboxAdapter,
     default_system_prompt,
 )
@@ -77,6 +76,7 @@ from noesis.shared_kernel.contracts.ports.knowledge import IRelatedRecordFinder
 from noesis.shared_kernel.infrastructure.outbound.clock import SystemClockAdapter
 from noesis.shared_kernel.infrastructure.outbound.neo4j import Neo4jClient
 
+from .curator_factory import curator_factory
 from .knowledge_handlers_builder import EXTRA_SCHEMA_STEPS
 from .retrieval_handlers_builder import build_retrieval
 
@@ -143,19 +143,13 @@ def curation_system_prompt(environment: Environment) -> str:
     return prompt
 
 
-def build_claude_curator(environment: Environment) -> ICurator:
-    """The Claude CLI curator configured by `environment`."""
-    return ClaudeCliCuratorAdapter(
-        claude_bin=environment.curator.claude_bin,
-        model=environment.curator.model,
-        max_budget_usd=environment.curator.max_budget_usd,
-        timeout_seconds=environment.curator.timeout_seconds,
-        system_prompt=curation_system_prompt(environment),
-    )
+def build_curator(environment: Environment) -> ICurator:
+    """The curator of the configured agent."""
+    return curator_factory(environment).build(environment, curation_system_prompt(environment))
 
 
 class _DeferredCurator(ICurator):
-    """Builds the Claude CLI curator on first use, so `curate apply` (which never judges) does
+    """Builds the configured curator on first use, so `curate apply` (which never judges) does
     not read the system prompt file.
     """
 
@@ -170,7 +164,7 @@ class _DeferredCurator(ICurator):
         subtypes: CurationSubtypes,
     ) -> tuple[CurationCandidate, ...]:
         if self._curator is None:
-            self._curator = build_claude_curator(self._environment)
+            self._curator = build_curator(self._environment)
         return await self._curator.judge(brief, related, subtypes)
 
 
@@ -202,7 +196,7 @@ def build_curation(
     Args:
         client: The invocation's Neo4j client.
         environment: Loaded settings.
-        curator: Curator to use instead of the Claude CLI adapter (tests, other providers).
+        curator: Curator to use instead of the configured one (tests).
         related_finder: Related-record lookup to use instead of Retrieval's (tests).
         step_hook: Called before every write step with its ordinal and name; raising fails the
             step (tests).

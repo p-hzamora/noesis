@@ -4,7 +4,7 @@
 flowchart TD
     start(["stdin: hook JSON"]) --> guard{"NOESIS_HOOK=1?<br/>(curator's own run)"}
     guard -->|yes| quiet(["return: print nothing, exit 0"])
-    guard -->|no| parse{"ClaudeCodeHookPayload<br/>valid JSON?"}
+    guard -->|no| parse{"AgentHookPayload<br/>valid JSON?"}
     parse -->|no| quiet
     parse -->|yes| route{"route(payload)<br/>Capture inbound ACL"}
     route -->|"PostToolUse, Bash, git commit (optional fast path)"| rc[RecordCommitCommand]

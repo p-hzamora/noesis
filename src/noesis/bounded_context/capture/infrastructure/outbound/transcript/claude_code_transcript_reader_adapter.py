@@ -9,12 +9,10 @@ from noesis.bounded_context.capture.application.dtos import TranscriptSnapshotDt
 from noesis.bounded_context.capture.application.ports.transcript import ITranscriptReader
 from noesis.utils import is_git_commit
 
+from .transcript_text import Prose, excerpt_of, goal_of
+
 WORK_TOOLS: frozenset[str] = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
-GOAL_CHARS: int = 300
-EXCERPT_CHARS: int = 4000
-EXCERPT_ITEM_CHARS: int = 600
 SKILL_PREFIX: str = "Base directory for this skill"
-NOT_RECORDED: str = "Not recorded"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -77,29 +75,13 @@ def _has_real_work(raw: bytes) -> bool:
     )
 
 
-def _goal(raw: bytes) -> str:
-    """First real user prompt."""
-    for block in _blocks(raw):
-        if block.role == "user" and block.is_prose and block.text:
-            return " ".join(block.text.split())[:GOAL_CHARS]
-    return NOT_RECORDED
-
-
-def _excerpt(raw: bytes) -> str:
-    """User prompts and assistant prose (no tool output), newest kept within the cap."""
-    items: list[str] = [
-        f"{'U' if block.role == 'user' else 'A'}: {' '.join(block.text.split())[:EXCERPT_ITEM_CHARS]}"
+def _prose(raw: bytes) -> list[Prose]:
+    """User prompts and assistant prose (no tool output), in order."""
+    return [
+        (block.role, block.text)
         for block in _blocks(raw)
         if block.role in ("user", "assistant") and block.is_prose and block.text
     ]
-    kept: list[str] = []
-    size: int = 0
-    for item in reversed(items):
-        if size + len(item) > EXCERPT_CHARS:
-            break
-        kept.append(item)
-        size += len(item)
-    return "\n".join(reversed(kept))
 
 
 class ClaudeCodeTranscriptReaderAdapter(ITranscriptReader):
@@ -118,6 +100,6 @@ class ClaudeCodeTranscriptReaderAdapter(ITranscriptReader):
         return TranscriptSnapshotDto(
             end_offset=len(raw),
             has_real_work=_has_real_work(fresh),
-            goal=_goal(raw),
-            excerpt=_excerpt(fresh),
+            goal=goal_of(_prose(raw)),
+            excerpt=excerpt_of(_prose(fresh)),
         )
