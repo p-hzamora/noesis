@@ -1,5 +1,6 @@
 """Real git repositories for tests: a local bare repository stands in for origin."""
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -82,3 +83,45 @@ def add_worktree(repo: Path, path: Path, branch: str) -> Path:
     """A linked worktree of `repo` on a new `branch`; returns its resolved path."""
     git(repo, "worktree", "add", "-q", "-b", branch, str(path))
     return path.resolve()
+
+
+def installed_package(
+    site_packages: Path,
+    direct_url: dict[str, object] | None,
+    extras: dict[str, tuple[str, ...]] | None = None,
+    installed: tuple[str, ...] = (),
+) -> Path:
+    """An installed `noesis` as uv lays it out: the package folder beside its dist-info.
+
+    `direct_url` is written as the PEP 610 `direct_url.json` (None: none, as from an index).
+    `extras` maps each declared extra to the distributions it requires; `installed` names the
+    other distributions present in `site_packages`. Returns the package folder.
+    """
+    package_dir: Path = site_packages / "noesis"
+    package_dir.mkdir(parents=True)
+    (package_dir / "__init__.py").write_text("", encoding="utf-8")
+    dist_info: Path = site_packages / "noesis-0.2.0.dist-info"
+    dist_info.mkdir()
+    metadata: list[str] = ["Metadata-Version: 2.4", "Name: noesis", "Version: 0.2.0"]
+    metadata.append("Requires-Dist: typer<1,>=0.20")
+    for extra, requirements in (extras or {}).items():
+        metadata.append(f"Provides-Extra: {extra}")
+        metadata += [f"Requires-Dist: {name}>=1; extra == '{extra}'" for name in requirements]
+    (dist_info / "METADATA").write_text("\n".join(metadata) + "\n", encoding="utf-8")
+    for name in installed:
+        other: Path = site_packages / f"{name.replace('-', '_')}-1.0.dist-info"
+        other.mkdir()
+        (other / "METADATA").write_text(
+            f"Metadata-Version: 2.4\nName: {name}\nVersion: 1.0\n", encoding="utf-8"
+        )
+    if direct_url is not None:
+        (dist_info / "direct_url.json").write_text(json.dumps(direct_url), encoding="utf-8")
+    return package_dir
+
+
+def git_direct_url(url: str, commit_id: str, revision: str | None = "main") -> dict[str, object]:
+    """The `direct_url.json` uv writes for `git+<url>@<revision>`."""
+    vcs_info: dict[str, object] = {"vcs": "git", "commit_id": commit_id}
+    if revision is not None:
+        vcs_info["requested_revision"] = revision
+    return {"url": url, "vcs_info": vcs_info}

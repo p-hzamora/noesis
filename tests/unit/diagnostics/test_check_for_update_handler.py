@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from noesis.diagnostics.application.enums import UpdateVerdictEnum
+from noesis.diagnostics.application.enums import InstallSourceEnum, UpdateVerdictEnum
 from noesis.diagnostics.application.handlers.queries import (
     CheckForUpdateHandler,
     CheckForUpdateQuery,
@@ -81,3 +81,52 @@ async def test_an_empty_snapshot_is_unknown_without_steps() -> None:
     assert dto.reason
     assert dto.next_steps == ()
     assert dto.local_sha is None and dto.checkout is None
+
+
+def _git_install(**changes: object) -> CheckoutSnapshot:
+    values: dict[str, object] = {
+        "install_source": InstallSourceEnum.GIT,
+        "remote_url": "https://github.com/p-hzamora/noesis",
+        "local_sha": "a" * 40,
+        "remote_branch": "main",
+        "remote_sha": "b" * 40,
+    } | changes
+    return CheckoutSnapshot.model_validate(values)
+
+
+async def test_a_git_install_behind_points_to_the_installer() -> None:
+    dto = await CheckForUpdateHandler(inspector=_Inspector(_git_install())).handle(
+        CheckForUpdateQuery(package_dir=Path("/site-packages/noesis"))
+    )
+
+    assert dto.verdict is UpdateVerdictEnum.BEHIND
+    assert dto.install_source is InstallSourceEnum.GIT and dto.checkout is None
+    assert (dto.local_sha, dto.remote_sha) == ("aaaaaaa", "bbbbbbb")
+    assert dto.next_steps == (
+        "curl -LsSf https://raw.githubusercontent.com/p-hzamora/noesis/main/install.sh | sh",
+    )
+
+
+async def test_the_installer_step_keeps_a_non_default_source_ref_and_extras() -> None:
+    dto = await CheckForUpdateHandler(
+        inspector=_Inspector(
+            _git_install(
+                remote_url="https://example.com/fork",
+                remote_branch="v1",
+                installed_extras=("semantic", "x"),
+            )
+        )
+    ).handle(CheckForUpdateQuery(package_dir=Path("/site-packages/noesis")))
+
+    assert dto.next_steps[0].endswith(
+        "install.sh | NOESIS_SOURCE=https://example.com/fork NOESIS_REF=v1 "
+        "NOESIS_EXTRAS=semantic,x sh"
+    )
+
+
+async def test_a_git_install_up_to_date_has_no_steps() -> None:
+    dto = await CheckForUpdateHandler(
+        inspector=_Inspector(_git_install(remote_sha="a" * 40))
+    ).handle(CheckForUpdateQuery(package_dir=Path("/site-packages/noesis")))
+
+    assert dto.verdict is UpdateVerdictEnum.UP_TO_DATE and dto.next_steps == ()

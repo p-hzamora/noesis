@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from tests.support.git_support import GitWorld, commit, git, isolate_git
 
+from noesis.diagnostics.application.enums import InstallSourceEnum
 from noesis.diagnostics.application.policies import assess_update
 from noesis.diagnostics.application.ports.updates import CheckoutSnapshot
 from noesis.diagnostics.infrastructure.outbound.updates import GitCheckoutInspectorAdapter
@@ -106,7 +107,9 @@ async def test_not_a_checkout_is_unknown(tmp_path: Path) -> None:
 
     snapshot = await _adapter().inspect(package)
 
-    assert snapshot == CheckoutSnapshot()
+    assert snapshot == CheckoutSnapshot(
+        install_source=InstallSourceEnum.UNRECORDED
+    )  # no dist-info beside it
     assert "not a git checkout" in assess_update(snapshot).reason
 
 
@@ -116,7 +119,9 @@ async def test_a_package_inside_some_other_repository_is_not_its_checkout(tmp_pa
     package.mkdir(parents=True)
     git(repo, "init", "-q", "-b", "main")
 
-    assert await _adapter().inspect(package) == CheckoutSnapshot()
+    assert await _adapter().inspect(package) == CheckoutSnapshot(
+        install_source=InstallSourceEnum.UNRECORDED
+    )
 
 
 async def test_a_missing_package_dir_is_unknown(tmp_path: Path) -> None:
@@ -160,10 +165,12 @@ async def test_a_git_that_hangs_times_out_without_raising(tmp_path: Path) -> Non
         tmp_path
     )
 
-    assert snapshot == CheckoutSnapshot()
+    assert snapshot == CheckoutSnapshot(install_source=InstallSourceEnum.UNRECORDED)
 
 
 async def test_a_missing_git_binary_does_not_raise(tmp_path: Path) -> None:
     adapter = GitCheckoutInspectorAdapter(timeout_seconds=TIMEOUT, git_bin="no-such-git-binary")
 
-    assert await adapter.inspect(tmp_path) == CheckoutSnapshot()
+    assert await adapter.inspect(tmp_path) == CheckoutSnapshot(
+        install_source=InstallSourceEnum.UNRECORDED
+    )

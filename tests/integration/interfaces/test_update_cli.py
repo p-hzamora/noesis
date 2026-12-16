@@ -4,7 +4,14 @@ import json
 from pathlib import Path
 
 import pytest
-from tests.support.git_support import GitWorld, commit, git, isolate_git
+from tests.support.git_support import (
+    GitWorld,
+    commit,
+    git,
+    git_direct_url,
+    installed_package,
+    isolate_git,
+)
 
 from noesis.interfaces.cli import run
 
@@ -190,3 +197,92 @@ def test_doctor_warns_when_unknown_and_keeps_the_reason(
 
     line: str = next(line for line in capsys.readouterr().out.splitlines() if " update:" in line)
     assert line.startswith("warn") and "not a git checkout" in line
+
+
+def _install_sh_install(world: GitWorld, site: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """What install.sh leaves: noesis from `git+<origin>@main` in a tool venv, not a checkout."""
+    package_dir: Path = installed_package(
+        site, git_direct_url(world.origin.resolve().as_uri(), world.base)
+    )
+    monkeypatch.setattr(BUILDER, lambda: package_dir)
+
+
+def test_an_install_sh_install_is_up_to_date_with_the_installed_sha(
+    world: GitWorld,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _install_sh_install(world, tmp_path / "site", monkeypatch)
+
+    assert run(["update", "check", "--json"]) == 0
+
+    result = _result(capsys)
+    assert result["verdict"] == "up_to_date"
+    assert result["local_sha"] == result["remote_sha"] == world.base[:7]
+    assert result["install_source"] == "git" and result["checkout"] is None
+    assert result["remote_branch"] == "main" and result["next_steps"] == []
+
+
+def test_an_install_sh_install_behind_exits_zero_and_names_the_installer(
+    world: GitWorld,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _install_sh_install(world, tmp_path / "site", monkeypatch)
+    remote_sha: str = world.publish("new.txt")
+
+    assert run(["update", "check"]) == 0
+
+    out: str = capsys.readouterr().out
+    assert out.startswith("behind")
+    assert f"installed {world.base[:7]}, origin/main {remote_sha[:7]}" in out
+    assert "next: curl -LsSf" in out and "install.sh" in out
+
+
+def test_an_install_sh_install_with_an_unreachable_origin_is_unknown(
+    world: GitWorld,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    package_dir: Path = installed_package(
+        tmp_path / "site", git_direct_url((tmp_path / "nowhere.git").as_uri(), world.base)
+    )
+    monkeypatch.setattr(BUILDER, lambda: package_dir)
+
+    assert run(["update", "check", "--json"]) == 0
+
+    result = _result(capsys)
+    assert result["verdict"] == "unknown" and result["next_steps"] == []
+
+
+def test_a_local_folder_install_is_unknown_with_its_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    package_dir: Path = installed_package(
+        tmp_path / "site", {"url": "file:///src/noesis", "dir_info": {}}
+    )
+    monkeypatch.setattr(BUILDER, lambda: package_dir)
+
+    assert run(["update", "check", "--json"]) == 0
+
+    result = _result(capsys)
+    assert result["verdict"] == "unknown" and result["install_source"] == "local_folder"
+    assert "local folder" in str(result["reason"])
+
+
+def test_doctor_is_a_plain_ok_for_an_up_to_date_install_sh_install(
+    world: GitWorld,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("NOESIS_VAULT_DIR", str(tmp_path))
+    _install_sh_install(world, tmp_path / "site", monkeypatch)
+
+    run(["doctor", "--json"])
+
+    update = _doctor_update(capsys)
+    assert update["ok"] is True and update["warning"] is False
