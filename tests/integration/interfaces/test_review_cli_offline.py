@@ -176,3 +176,98 @@ def test_ac027_an_agent_applying_the_bulk_accept_is_refused_before_the_store(
     assert error["code"] == "KNOWLEDGE_022_REVIEW_NOT_AUTHORISED"
     assert error["metadata"]["reason"] == "bulk_accept_requires_user"  # type: ignore[index]
     assert error["next_steps"]
+
+
+# --- review auto-approve --------------------------------------------------------------------------
+
+AUTO_USAGE_ERRORS: dict[str, tuple[list[str], str]] = {
+    "dry-run and yes": (["review", "auto-approve", "--dry-run", "--yes"], "--dry-run"),
+    "limit zero": (["review", "auto-approve", "--limit", "0"], "--limit"),
+    "blank project": (["review", "auto-approve", "--project", "  "], "--project"),
+    "blank cursor": (["review", "auto-approve", "--cursor", " "], "--cursor"),
+}
+
+
+@pytest.mark.parametrize(("argv", "option"), AUTO_USAGE_ERRORS.values(), ids=AUTO_USAGE_ERRORS)
+def test_auto_approve_usage_errors_exit_2_before_any_io_and_name_the_option(
+    argv: list[str],
+    option: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Kind: new. Exit 2 alone would also be "No such command", so the message must be the command's own."""
+    use_closed_store(monkeypatch)
+
+    code = run(argv)
+
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "No such command" not in err
+    assert "Usage: noesis review auto-approve" in err
+    assert option in err
+
+
+def test_auto_approve_is_listed_with_its_options(capsys: pytest.CaptureFixture[str]) -> None:
+    """Kind: new"""
+    assert run(["review", "--help"]) == 0
+    group_help = capsys.readouterr().out
+    assert run(["review", "auto-approve", "--help"]) == 0
+    command_help = capsys.readouterr().out
+
+    assert "auto-approve" in group_help
+    for option in ("--dry-run", "--yes", "--project", "--limit", "--cursor"):
+        assert option in command_help
+
+
+@pytest.mark.parametrize(
+    ("argv", "env_agent"),
+    [
+        (["review", "auto-approve"], False),
+        (["review", "auto-approve", "--dry-run"], False),
+        (["review", "auto-approve", "--yes"], True),
+    ],
+    ids=["preview as user", "dry-run as user", "apply as agent"],
+)
+def test_auto_approve_controls_reach_the_store_without_a_presence_error(
+    argv: list[str],
+    env_agent: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Kind: new"""
+    use_closed_store(monkeypatch)
+    attach_terminal(monkeypatch, tty=False)
+    if env_agent:
+        monkeypatch.setenv("NOESIS_SESSION_ID", AGENT_SESSION)
+
+    code, envelope = run_json(capsys, argv)
+
+    assert code == 1  # the closed port: the command got as far as the store
+    assert _error(envelope)["code"] == "INTEGRATION_103_GRAPH_STORE_UNAVAILABLE"
+
+
+def test_auto_approve_applying_as_a_user_without_a_terminal_is_refused_before_the_store(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Kind: new"""
+    use_closed_store(monkeypatch)
+    attach_terminal(monkeypatch, tty=False)
+
+    code, envelope = run_json(capsys, ["review", "auto-approve", "--yes"])
+
+    assert code == 1
+    assert _error(envelope)["code"] == "INTERFACE_006_USER_PRESENCE_REQUIRED"
+    assert _error(envelope)["next_steps"]
+
+
+def test_existing_review_accept_usage_error_is_unchanged(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Kind: guard. `review accept --yes` without a key still exits 2 with the same message."""
+    use_closed_store(monkeypatch)
+
+    code = run(["review", "accept", ID, "--yes"])
+
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "--idempotency-key is required with --yes" in err

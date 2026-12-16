@@ -331,6 +331,23 @@ class ReviewNeo4jEnv:
             queue_reader=self.base.persistence.review_queue_read_repository,
         )
 
+    def auto_approve(self, uow_factory: Any = None, *, finder: Any = None) -> Any:
+        """`review auto-approve` over the real store, with `finder` (no hits by default) as the related-record lookup.
+
+        The auto-approve modules do not exist until that feature is built, so they are imported here.
+        """
+        from tests.support.auto_approve_fakes import HANDLER, RECONCILER, ScriptedFinder, load
+
+        persistence = self.base.persistence
+        reconciler = load(RECONCILER, "RecordReconciler")(
+            finder=finder or ScriptedFinder(), records=persistence.read_repository
+        )
+        return load(HANDLER, "AutoApproveKnowledgeHandler")(
+            **self._deps(uow_factory),
+            queue_reader=persistence.auto_approval_read_repository,
+            reconciler=reconciler,
+        )
+
     @property
     def get_review_states(self) -> GetReviewStatesHandler:
         """`GetReviewStatesHandler` over the real store."""
@@ -384,6 +401,7 @@ class ReviewNeo4jEnv:
         body: str = "Use retries.",
         actor: Actor = AGENT,
         space_key: Key = DEFAULT_SPACE_KEY,
+        subtype: str = "decision",
     ) -> RecordId:
         """Capture proposed graph-owned knowledge through C2's handler.
 
@@ -396,7 +414,7 @@ class ReviewNeo4jEnv:
                 space_key=space_key,
                 title=title,
                 body=body,
-                subtype=Slug(value="decision"),
+                subtype=Slug(value=subtype),
                 actor=actor,
                 project=ProjectRef(key=Key(value=project)) if project else None,
                 tags=tuple(Tag(value=tag) for tag in tags),
@@ -418,9 +436,10 @@ class ReviewNeo4jEnv:
         project: str | None = None,
         tags: Sequence[str] = (),
         title: str = "Retry policy",
+        body: str = "Use retries.",
     ) -> RecordId:
         """Seed accepted knowledge: capture, then accept at revision 1 by the user."""
-        record_id = await self.capture(key, project=project, tags=tags, title=title)
+        record_id = await self.capture(key, project=project, tags=tags, title=title, body=body)
         await self.accept_knowledge().handle(
             accept_knowledge_command(record_id, f"seed-{key}", actor=USER)
         )
