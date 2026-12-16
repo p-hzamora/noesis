@@ -151,6 +151,10 @@ class AutoApproveKnowledgeHandler(IHandler[AutoApproveKnowledgeCommand, AutoAppr
         in_run: list[AcceptedInRun] = []
         try:
             for facts in page.items:
+                stale: AutoApproveItemDto | None = await self._stale(space_id, facts)
+                if stale is not None:
+                    items.append(stale)
+                    continue
                 outcome: ReconciliationOutcome = await self._reconciler.reconcile(
                     title=facts.title,
                     body=facts.body or "",
@@ -185,6 +189,32 @@ class AutoApproveKnowledgeHandler(IHandler[AutoApproveKnowledgeCommand, AutoAppr
             error.next_steps = (*error.next_steps, RERUN_HINT)
             raise
         return self._result(action, space_id, page, items)
+
+    async def _stale(
+        self, space_id: SpaceId, facts: AutoApprovalFactsDto
+    ) -> AutoApproveItemDto | None:
+        """A record no longer proposed at its listed revision, before it is reconciled.
+
+        Reported as our own replayed accept when the ledger shows it, else a revision conflict.
+        """
+        async with self._support.uow_factory() as uow:
+            knowledge: Knowledge | None = await uow.knowledge.get(
+                RecordId(value=facts.id), space_id=space_id
+            )
+        if (
+            knowledge is not None
+            and knowledge.status is RecordStatusEnum.PROPOSED
+            and knowledge.head_number == facts.head_revision
+        ):
+            return None
+        key: str = f"{KEY_PREFIX}{facts.id}:{facts.head_revision}"
+        fingerprint: str = fingerprint_request(
+            AUTO_APPROVE_COMMAND,
+            _AcceptedRequest(record_id=facts.id, head_revision=facts.head_revision),
+        )
+        return await self._replayed(
+            space_id, facts, AutoApprovalVerdict.accepted(), key, fingerprint
+        )
 
     async def _accept(
         self,
