@@ -33,6 +33,8 @@ from noesis.shared_kernel.application.ports.clock import IClock
 from noesis.shared_kernel.domain import JsonValue
 from noesis.utils import FrozenObject
 
+RERUN_HINT: str = "Rerun the same command; records already accepted are skipped."
+
 
 class ReviewMutationCommand(FrozenObject):
     """The fields every mutating review command has.

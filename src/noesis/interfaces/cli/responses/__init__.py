@@ -117,6 +117,9 @@ from .remember_response import (
 )
 from .review_response import (
     ReviewAcceptResponse,
+    ReviewAutoApproveCountsResponse,
+    ReviewAutoApproveItemResponse,
+    ReviewAutoApproveResponse,
     ReviewBulkAcceptResponse,
     ReviewLogResponse,
     ReviewQueueResponse,
@@ -180,6 +183,9 @@ __all__ = [
     "EmbedderServeResponse",
     "IndexSyncedProjectionResponse",
     "ReviewAcceptResponse",
+    "ReviewAutoApproveCountsResponse",
+    "ReviewAutoApproveItemResponse",
+    "ReviewAutoApproveResponse",
     "ReviewBulkAcceptResponse",
     "ReviewLogResponse",
     "ReviewQueueResponse",

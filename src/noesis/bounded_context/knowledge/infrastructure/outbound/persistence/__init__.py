@@ -9,6 +9,7 @@ from .consolidation_schema_step import CONSOLIDATION_SCHEMA_STEP
 from .knowledge_persistence_factory import KnowledgePersistence, build_knowledge_persistence
 from .neo4j_assertion_read_adapter import Neo4jAssertionReadAdapter
 from .neo4j_assertion_repository_adapter import Neo4jAssertionRepositoryAdapter
+from .neo4j_auto_approval_read_adapter import Neo4jAutoApprovalReadAdapter
 from .neo4j_catalog_entry_read_repository_adapter import (
     Neo4jCatalogEntryReadRepositoryAdapter,
 )
@@ -57,6 +58,7 @@ __all__ = [
     "KnowledgePersistence",
     "Neo4jAssertionReadAdapter",
     "Neo4jAssertionRepositoryAdapter",
+    "Neo4jAutoApprovalReadAdapter",
     "Neo4jCatalogEntryReadRepositoryAdapter",
     "Neo4jCatalogEntryRepositoryAdapter",
     "Neo4jConsolidationGuardLookupAdapter",
