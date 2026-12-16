@@ -6,7 +6,10 @@ import signal
 from contextlib import suppress
 from pathlib import Path
 
+from noesis.diagnostics.application.enums import InstallSourceEnum
 from noesis.diagnostics.application.ports.updates import CheckoutSnapshot, ICheckoutInspector
+
+from .install_record_reader import read_install_record
 
 ORIGIN: str = "origin"
 MIN_STEP_SECONDS: float = 0.05
@@ -14,6 +17,10 @@ MIN_STEP_SECONDS: float = 0.05
 
 class GitCheckoutInspectorAdapter(ICheckoutInspector):
     """Compares a checkout with its origin; any failure reads as "unknown", never raises.
+
+    A package outside a checkout falls back to its install record (PEP 610 `direct_url.json`):
+    for an install from a git URL, `git ls-remote` reads what the requested branch or tag (or
+    the default branch) points to now. That path writes nothing.
 
     The only write is the object-only fetch, used when origin's commit is not in the local
     object store: it adds objects but leaves HEAD, the working tree, `FETCH_HEAD` and every ref
@@ -40,7 +47,7 @@ class GitCheckoutInspectorAdapter(ICheckoutInspector):
     async def _inspect(self, package_dir: Path, deadline: float) -> CheckoutSnapshot:
         checkout: Path | None = await self._checkout_of(package_dir, deadline)
         if checkout is None:
-            return CheckoutSnapshot()
+            return await self._inspect_install(package_dir, deadline)
         local_sha: str | None = await self._git(checkout, deadline, "rev-parse", "HEAD")
         branch: str | None = await self._git(
             checkout, deadline, "rev-parse", "--abbrev-ref", "HEAD"
@@ -58,7 +65,7 @@ class GitCheckoutInspectorAdapter(ICheckoutInspector):
         )
         if not (remote_url and local_sha):
             return snapshot
-        remote_branch, remote_sha = await self._remote_head(checkout, deadline)
+        remote_branch, remote_sha = await self._remote_head(checkout, deadline, ORIGIN)
         snapshot = snapshot.model_copy(
             update={"remote_branch": remote_branch, "remote_sha": remote_sha}
         )
@@ -80,6 +87,39 @@ class GitCheckoutInspectorAdapter(ICheckoutInspector):
             }
         )
 
+    async def _inspect_install(self, package_dir: Path, deadline: float) -> CheckoutSnapshot:
+        """The install record of `package_dir`, with the commit its branch or tag points to now."""
+        if not package_dir.is_dir():
+            return CheckoutSnapshot()
+        record: CheckoutSnapshot = read_install_record(package_dir)
+        if record.install_source is not InstallSourceEnum.GIT or not record.remote_url:
+            return record
+        revision: str | None = record.remote_branch
+        if revision is None:
+            branch, sha = await self._remote_head(package_dir, deadline, record.remote_url)
+            return record.model_copy(update={"remote_branch": branch, "remote_sha": sha})
+        sha = await self._remote_ref(package_dir, deadline, record.remote_url, revision)
+        return record.model_copy(update={"remote_sha": sha})
+
+    async def _remote_ref(
+        self, cwd: Path, deadline: float, remote: str, revision: str
+    ) -> str | None:
+        """The commit branch or tag `revision` of `remote` points to; None when it has none.
+
+        Full ref names, so `main` never matches `refs/heads/x/main`; a branch wins over a tag
+        of the same name, and an annotated tag resolves to its commit (`^{}`).
+        """
+        heads: str = f"refs/heads/{revision}"
+        tag: str = f"refs/tags/{revision}"
+        listing: str | None = await self._git(
+            cwd, deadline, "ls-remote", remote, heads, tag, f"{tag}^{{}}"
+        )
+        refs: dict[str, str] = {}
+        for line in (listing or "").splitlines():
+            sha, _, ref = line.partition("\t")
+            refs[ref] = sha
+        return refs.get(heads) or refs.get(f"{tag}^{{}}") or refs.get(tag)
+
     async def _checkout_of(self, package_dir: Path, deadline: float) -> Path | None:
         """The repository root, only when `package_dir` is the `src/noesis` of that checkout.
 
@@ -93,10 +133,12 @@ class GitCheckoutInspectorAdapter(ICheckoutInspector):
         root: Path = Path(top)
         return root if (root / "src" / "noesis").resolve() == package_dir.resolve() else None
 
-    async def _remote_head(self, checkout: Path, deadline: float) -> tuple[str | None, str | None]:
-        """Origin's default branch and its commit, from `ls-remote --symref origin HEAD`."""
+    async def _remote_head(
+        self, cwd: Path, deadline: float, remote: str
+    ) -> tuple[str | None, str | None]:
+        """`remote`'s default branch and its commit, from `ls-remote --symref <remote> HEAD`."""
         listing: str | None = await self._git(
-            checkout, deadline, "ls-remote", "--symref", ORIGIN, "HEAD"
+            cwd, deadline, "ls-remote", "--symref", remote, "HEAD"
         )
         branch: str | None = None
         sha: str | None = None

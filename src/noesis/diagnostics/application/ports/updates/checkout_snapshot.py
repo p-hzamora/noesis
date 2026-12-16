@@ -1,7 +1,8 @@
-"""What was observed about the checkout noesis runs from."""
+"""What was observed about the checkout noesis runs from, or about its install record."""
 
 from pathlib import Path
 
+from noesis.diagnostics.application.enums import InstallSourceEnum
 from noesis.utils import FrozenObject
 
 
@@ -20,6 +21,13 @@ class CheckoutSnapshot(FrozenObject):
             the histories could not be compared.
         local_contains_remote: Whether the local commit includes the origin one, or None when
             the histories could not be compared.
+        install_source: Only when `checkout` is None: where the installed package came from,
+            per its PEP 610 `direct_url.json`. For `GIT`, `remote_url` is the install URL,
+            `local_sha` the installed commit, `remote_branch` the requested branch or tag (or
+            origin's default branch when none was requested) and `remote_sha` what that
+            branch or tag points to now; the histories are never compared.
+        installed_extras: For an install record, the optional extras whose requirements are
+            all installed beside the package (so an upgrade can ask for them again).
     """
 
     checkout: Path | None = None
@@ -31,3 +39,5 @@ class CheckoutSnapshot(FrozenObject):
     dirty: bool = False
     remote_contains_local: bool | None = None
     local_contains_remote: bool | None = None
+    install_source: InstallSourceEnum | None = None
+    installed_extras: tuple[str, ...] = ()

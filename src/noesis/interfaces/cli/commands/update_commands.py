@@ -1,4 +1,4 @@
-"""`noesis update`: tell whether the installed checkout is behind its origin."""
+"""`noesis update`: tell whether the installed checkout or git install is behind its origin."""
 
 import asyncio
 
@@ -16,5 +16,5 @@ update_app: typer.Typer = typer.Typer(
 
 @update_app.command("check")
 def check(as_json: JsonOption = False) -> None:
-    """Compare the checkout noesis runs from with its origin; exit 0 for every verdict."""
+    """Compare the checkout, or the git install (`install.sh`), noesis runs from with its origin; exit 0 for every verdict."""
     output.emit(UpdateCheckResponse.model_validate(asyncio.run(run_update_check())))
