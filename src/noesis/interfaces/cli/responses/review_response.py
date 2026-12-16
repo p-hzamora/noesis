@@ -2,6 +2,7 @@
 
 from noesis.bounded_context.knowledge.application.dtos import (
     AcceptResultDto,
+    AutoApproveResultDto,
     BulkAcceptResultDto,
     EffectDto,
     RepairResultDto,
@@ -430,4 +431,110 @@ class ReviewQueueResponse(IRenderableResponse):
             lines.append(f"{item.id} {item.type}: {what} ({who})")
         if self.next_cursor:
             lines.append(f"next: --cursor {self.next_cursor}")
+        return "\n".join(lines)
+
+
+class ReviewAutoApproveItemResponse(FrozenObject):
+    """The verdict for one proposed record.
+
+    Attributes:
+        id: Record id.
+        title: Head title.
+        verdict: `accept`, `skip` or `revise`.
+        reasons: Why; the first is the primary reason.
+        existing_id: The matching authoritative record, when any.
+        score: Its similarity.
+        decision_seq: Sequence of the decision written, when accepted and applied.
+        replayed: An identical concurrent run had already accepted it.
+    """
+
+    id: str
+    title: str
+    verdict: str
+    reasons: tuple[str, ...]
+    existing_id: str | None = None
+    score: float | None = None
+    decision_seq: int | None = None
+    replayed: bool = False
+
+
+class ReviewAutoApproveCountsResponse(FrozenObject):
+    """Tallies of an auto-approve run.
+
+    Attributes:
+        evaluated: Records judged.
+        accepted: Items with verdict accept (would-accept in a preview).
+        skipped: Items with verdict skip.
+        revise: Items with verdict revise.
+    """
+
+    evaluated: int
+    accepted: int
+    skipped: int
+    revise: int
+
+
+class ReviewAutoApproveResponse(IRenderableResponse):
+    """`noesis review auto-approve`: the verdicts, or what they would be without `--yes`.
+
+    Attributes:
+        applied: False for a preview.
+        counts: Tallies.
+        items: One entry per record judged, ascending id.
+        next_cursor: Pass as `--cursor` to continue; None when the queue is exhausted.
+        next_steps: What to do about `revise` items.
+    """
+
+    applied: bool
+    counts: ReviewAutoApproveCountsResponse
+    items: tuple[ReviewAutoApproveItemResponse, ...] = ()
+    next_cursor: str | None = None
+    next_steps: tuple[str, ...] = ()
+
+    @classmethod
+    def from_dto(cls, dto: AutoApproveResultDto) -> ReviewAutoApproveResponse:
+        """The response for a handler result."""
+        return cls(
+            applied=dto.applied,
+            counts=ReviewAutoApproveCountsResponse(
+                evaluated=dto.counts.evaluated,
+                accepted=dto.counts.accepted,
+                skipped=dto.counts.skipped,
+                revise=dto.counts.revise,
+            ),
+            items=tuple(
+                ReviewAutoApproveItemResponse(
+                    id=item.id,
+                    title=item.title,
+                    verdict=item.verdict,
+                    reasons=item.reasons,
+                    existing_id=item.existing_id,
+                    score=item.score,
+                    decision_seq=item.decision_seq,
+                    replayed=item.replayed,
+                )
+                for item in dto.items
+            ),
+            next_cursor=dto.next_cursor,
+            next_steps=dto.next_steps,
+        )
+
+    def render(self) -> str:
+        accepted: str = "accepted" if self.applied else "would accept"
+        lines: list[str] = [
+            f"{accepted} {self.counts.accepted} of {self.counts.evaluated} proposed "
+            f"({self.counts.skipped} skipped, {self.counts.revise} to revise)"
+        ]
+        for item in self.items:
+            detail: str = f" ~{item.existing_id} ({item.score})" if item.existing_id else ""
+            note: str = " (replayed)" if item.replayed else ""
+            lines.append(
+                f"  {item.verdict:<6} {item.id} {item.title} [{', '.join(item.reasons)}]"
+                f"{detail}{note}"
+            )
+        lines.extend(self.next_steps)
+        if self.next_cursor:
+            lines.append(f"more: --cursor {self.next_cursor}")
+        if not self.applied:
+            lines.append("preview only: pass --yes to apply")
         return "\n".join(lines)

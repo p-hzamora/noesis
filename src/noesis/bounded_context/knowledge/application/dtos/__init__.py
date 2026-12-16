@@ -1,5 +1,12 @@
 """Knowledge DTOs."""
 
+from .auto_approve_dtos import (
+    AutoApprovalFactsDto,
+    AutoApprovalFactsPageDto,
+    AutoApproveCountsDto,
+    AutoApproveItemDto,
+    AutoApproveResultDto,
+)
 from .availability_observation_dto import AvailabilityObservationDto
 from .availability_reason_enum import AvailabilityReasonEnum
 from .availability_report_dto import AvailabilityReportDto
@@ -89,6 +96,11 @@ from .unreadable_kind_dto import UnreadableKindDto
 from .version_drift_dto import VersionDriftDto
 
 __all__ = [
+    "AutoApprovalFactsDto",
+    "AutoApprovalFactsPageDto",
+    "AutoApproveCountsDto",
+    "AutoApproveItemDto",
+    "AutoApproveResultDto",
     "LINK_POLICY",
     "CandidateSnapshotDto",
     "CandidateSnapshotPageDto",

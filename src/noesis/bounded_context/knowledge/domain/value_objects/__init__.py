@@ -1,7 +1,9 @@
 """Knowledge value objects."""
 
-from .actor import Actor
+from .actor import AUTO_APPROVAL_ACTOR, Actor
 from .applicability import Applicability
+from .auto_approval_candidate import AutoApprovalCandidate
+from .auto_approval_verdict import AutoApprovalVerdict
 from .catalog_name import CatalogEntryName
 from .catalog_ref import CatalogRef
 from .catalog_revision import CatalogRevision
@@ -28,6 +30,8 @@ from .enums import (
     AssertionPredicateEnum,
     AssertionRoleEnum,
     AuthorityLabelEnum,
+    AutoApprovalReasonEnum,
+    AutoApprovalVerdictEnum,
     CatalogEntryKindEnum,
     CatalogOriginEnum,
     ConsolidationKindEnum,
@@ -43,6 +47,7 @@ from .enums import (
     ReviewableRecordTypeEnum,
     ReviewRequirementEnum,
     ReviewTransitionEnum,
+    SimilarityBandEnum,
     SourceKindEnum,
 )
 from .import_candidate import IdHolderEnum, ImportCandidate, ImportOnChangeEnum
@@ -60,6 +65,7 @@ from .record_id import RecordId
 from .record_reference import RecordReference
 from .review_lifecycle import ReviewLifecycle
 from .revision import FileContent, GraphContent, Revision, RevisionContent
+from .similar_record import SimilarRecord
 from .slug import Slug
 from .space_id import SpaceId
 from .statement_key import StatementKey
@@ -67,6 +73,13 @@ from .tag import Tag
 from .work_brief import CommitRef, WorkBrief, canonical_json, sha256_hex
 
 __all__ = [
+    "AUTO_APPROVAL_ACTOR",
+    "AutoApprovalCandidate",
+    "AutoApprovalReasonEnum",
+    "AutoApprovalVerdict",
+    "AutoApprovalVerdictEnum",
+    "SimilarRecord",
+    "SimilarityBandEnum",
     "DEFAULT_CURATION_SUBTYPES",
     "FIRST_ORDINAL",
     "MIGRATED_TAG",
