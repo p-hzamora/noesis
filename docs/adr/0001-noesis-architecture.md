@@ -261,3 +261,37 @@ Decisions:
 Not removed: `FallbackNoteReadRepositoryAdapter` (the Vectra fallback uses it; its default
 `fails_with` is gone, callers pass the errors). The `obsidian` manifest source type and the
 Obsidian-vault wording for a plain folder are untouched.
+
+## Amendment 7 (2026-12-16): update check for installs from a git URL
+
+`install.sh` (`curl … | sh`) installs `git+https://github.com/p-hzamora/noesis@main` into a uv
+tool environment. The package there is not inside a checkout, so under Amendment 4 every such
+install got `unknown` ("not a git checkout"), whatever its age.
+
+Decisions:
+
+- R7 Outside a checkout, `GitCheckoutInspectorAdapter` falls back to the install record: the
+  PEP 610 `direct_url.json` of the `noesis` dist-info beside the package folder (the same
+  `site-packages`), read with `importlib.metadata`. The checkout path of R2 and R5 is unchanged.
+- R8 `CheckoutSnapshot` gains `install_source` (`InstallSourceEnum`: `git`, `other_vcs`,
+  `local_folder`, `archive`, `index`, `unrecorded`), set only when there is no checkout. For
+  `git` the existing fields carry the record: `remote_url` is the install URL, `local_sha` the
+  installed `commit_id`, `remote_branch` the `requested_revision` (or the default branch when
+  none was requested), `remote_sha` what that branch or tag points to now.
+- R9 The adapter reads `remote_sha` with `git ls-remote <url> refs/heads/<rev> refs/tags/<rev>
+  refs/tags/<rev>^{}` (full names, so `main` never matches `feature/main`; a branch wins over a
+  tag; an annotated tag resolves to its commit), or `ls-remote --symref <url> HEAD` without a
+  requested revision. It writes nothing, and runs under the same deadline as R6.
+- R10 `assess_update` for a git install: equal commits are `up_to_date`; different commits are
+  `behind`. `ahead` and `diverged` cannot be told without history, which a tool environment does
+  not have, so the reason says the histories were not compared. A revision that is the
+  installed commit itself (a pinned install), an unreadable branch or tag (unreachable, timed
+  out, missing), and every non-git source are `unknown` with a reason naming the case.
+- R11 `UpdateCheckDto` (and the JSON of `update check`) gains `install_source`. The next step
+  for a `behind` git install reruns `install.sh` against the same source, revision and extras.
+  The installer does not remember extras, so rerunning it bare would remove them; the reader
+  infers them from the dist's `Requires-Dist` (`extra == …` markers): an extra counts when every
+  requirement it adds is installed in the same `site-packages`.
+
+Consequences: `doctor` makes one `ls-remote` to the install URL for a git install; for any other
+install it makes no network call. `update check` still exits 0 for every verdict.

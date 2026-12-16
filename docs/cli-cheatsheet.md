@@ -544,7 +544,7 @@ Check configuration, folders, and required executables; exit 1 if anything fails
 
 ### `noesis update check`
 
-Compare the checkout noesis runs from with its origin; exit 0 for every verdict.
+Compare the checkout, or the git install (`install.sh`), noesis runs from with its origin; exit 0 for every verdict.
 
 ### `noesis skills list`
 

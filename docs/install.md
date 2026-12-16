@@ -96,7 +96,7 @@ optional.
 
    ```bash
    noesis store init       # schema steps and the default space; safe to repeat
-   noesis doctor           # every check except `update` should be ok
+   noesis doctor           # every check should be ok (`update` too, for an install.sh install)
    ```
 
 4. **Import your notes** (optional). Preview first, then apply; reruns are safe:

@@ -10,7 +10,7 @@ flowchart LR
     rd --> dh[RunDiagnosticsHandler]
     dh --> probe[SystemEnvironmentProbeAdapter]
     probe --> checks["env file, state dir,<br/>git, curator binary, Claude Code hooks,<br/>graph store"]
-    dh --> upd["CheckForUpdateHandler → ICheckoutInspector (git)"]
+    dh --> upd["CheckForUpdateHandler → ICheckoutInspector (git, PEP 610 install record)"]
     upd --> checks
     checks --> dr["DoctorResponse, exit 1 if any check fails"]
 
@@ -27,10 +27,11 @@ the Claude Code hooks, the graph store (a warning when `NOESIS_NEO4J_PASSWORD` i
 `.env` is ignored.
 
 The last check, `update`, compares the noesis checkout's git HEAD with origin's default
-branch (the same query as `noesis update check`, with a 3 s budget). It never fails the
+branch, or, for an install from a git URL such as `install.sh` makes, the installed commit with
+what its branch or tag points to now (the same query as `noesis update check`, with a 3 s budget). It never fails the
 run: every verdict except `up_to_date` (`behind`, `ahead`, `diverged`, `unknown`) shows as a
-`warn` line, with the fix command as the next step for `behind` and `diverged`. It may fetch
-git objects into the checkout's `.git`, and moves no ref or file.
+`warn` line, with the fix command as the next step for `behind` and `diverged`. In a checkout it
+may fetch git objects into `.git`, and moves no ref or file; for an install it writes nothing.
 
 `skills get noesis` is what the installed agent skill stub runs, so the guide always
 matches the installed version.
