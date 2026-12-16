@@ -34,6 +34,12 @@ from noesis.bounded_context.knowledge.domain.value_objects import (
 
 pytestmark = pytest.mark.unit
 
+ID_KEXIST = "0" * 25 + "E"
+ID_A = "0" * 25 + "A"
+ID_B = "0" * 25 + "B"
+ID_D = "0" * 25 + "D"
+ID_R = "0" * 25 + "R"
+
 FULL_ORDER = (
     "migrated_origin",
     "scope_requires_user",
@@ -112,58 +118,58 @@ def test_a_file_owned_record_is_judged_on_its_title_not_its_body() -> None:
 @pytest.mark.parametrize("score", [0.8, 0.95, 1.0])
 def test_a_duplicate_band_hit_is_skipped_with_the_existing_record(score: float) -> None:
     """Kind: new"""
-    verdict = judge(similar=(similar("K-EXIST", score, "duplicate"),))
+    verdict = judge(similar=(similar(ID_KEXIST, score, "duplicate"),))
 
     assert verdict.verdict == "skip"
     assert tuple(verdict.reasons) == ("duplicate",)
-    assert verdict.existing_id is not None and verdict.existing_id.value == "K-EXIST"
+    assert verdict.existing_id is not None and verdict.existing_id.value == ID_KEXIST
     assert verdict.score == score
 
 
 @pytest.mark.parametrize("score", [0.3, 0.55, 0.79])
 def test_a_related_band_hit_is_revise_reporting_the_best_match(score: float) -> None:
     """Kind: new. REVISE carries exactly `modifies_authoritative` (contract), never `related`."""
-    verdict = judge(similar=(similar("K-EXIST", score, "related"),))
+    verdict = judge(similar=(similar(ID_KEXIST, score, "related"),))
 
     assert verdict.verdict == "revise"
     assert tuple(verdict.reasons) == ("modifies_authoritative",)
-    assert verdict.existing_id is not None and verdict.existing_id.value == "K-EXIST"
+    assert verdict.existing_id is not None and verdict.existing_id.value == ID_KEXIST
     assert verdict.score == score
 
 
 def test_the_policy_trusts_the_band_and_applies_no_threshold_of_its_own() -> None:
     """Kind: new. A 0.95 hit banded related revises; a 0.1 hit banded duplicate skips."""
-    assert judge(similar=(similar("A", 0.95, "related"),)).verdict == "revise"
-    assert judge(similar=(similar("A", 0.1, "duplicate"),)).verdict == "skip"
+    assert judge(similar=(similar(ID_A, 0.95, "related"),)).verdict == "revise"
+    assert judge(similar=(similar(ID_A, 0.1, "duplicate"),)).verdict == "skip"
 
 
 def test_the_highest_scoring_duplicate_wins() -> None:
     """Kind: new"""
-    verdict = judge(similar=(similar("A", 0.82, "duplicate"), similar("B", 0.95, "duplicate")))
+    verdict = judge(similar=(similar(ID_A, 0.82, "duplicate"), similar(ID_B, 0.95, "duplicate")))
 
-    assert verdict.existing_id is not None and verdict.existing_id.value == "B"
+    assert verdict.existing_id is not None and verdict.existing_id.value == ID_B
     assert verdict.score == 0.95
 
 
 def test_the_highest_scoring_related_record_is_reported() -> None:
     """Kind: new"""
-    verdict = judge(similar=(similar("A", 0.4, "related"), similar("B", 0.6, "related")))
+    verdict = judge(similar=(similar(ID_A, 0.4, "related"), similar(ID_B, 0.6, "related")))
 
     assert verdict.verdict == "revise"
-    assert verdict.existing_id is not None and verdict.existing_id.value == "B"
+    assert verdict.existing_id is not None and verdict.existing_id.value == ID_B
 
 
 def test_a_duplicate_outranks_a_related_record() -> None:
     """Kind: new"""
-    verdict = judge(similar=(similar("R", 0.7, "related"), similar("D", 0.85, "duplicate")))
+    verdict = judge(similar=(similar(ID_R, 0.7, "related"), similar(ID_D, 0.85, "duplicate")))
 
     assert verdict.verdict == "skip"
-    assert verdict.existing_id is not None and verdict.existing_id.value == "D"
+    assert verdict.existing_id is not None and verdict.existing_id.value == ID_D
 
 
 def test_a_skip_reason_outranks_a_related_hit() -> None:
     """Kind: new. REVISE is only reached when nothing else skips."""
-    verdict = judge(has_live_contradiction=True, similar=(similar("R", 0.5, "related"),))
+    verdict = judge(has_live_contradiction=True, similar=(similar(ID_R, 0.5, "related"),))
 
     assert verdict.verdict == "skip"
     assert tuple(verdict.reasons) == ("conflict",)
@@ -182,7 +188,7 @@ def test_every_applicable_reason_is_listed_in_the_documented_order_and_the_first
         "title": " ",
         "has_live_contradiction": True,
         "lookup_available": False,
-        "similar": (similar("D", 0.9, "duplicate"),),
+        "similar": (similar(ID_D, 0.9, "duplicate"),),
     }
 
     first = judge(**kwargs)
@@ -196,7 +202,7 @@ def test_every_applicable_reason_is_listed_in_the_documented_order_and_the_first
 
 def test_judging_is_pure_and_leaves_the_candidate_unchanged() -> None:
     """Kind: new"""
-    subject = candidate(similar=(similar("D", 0.9, "duplicate"),))
+    subject = candidate(similar=(similar(ID_D, 0.9, "duplicate"),))
     before = subject.model_copy(deep=True)
 
     load(POLICY, "AutoApprovalPolicy").judge(subject)

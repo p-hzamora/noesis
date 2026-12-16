@@ -1,10 +1,10 @@
 """AutoApprovalVerdict validator rules, the factory methods and the new enums (contract section 2)."""
 
 import pytest
-from pydantic import ValidationError
 from tests.support.auto_approve_fakes import ENUMS, VERDICT, load
 
 from noesis.bounded_context.knowledge.domain.value_objects import RecordId
+from noesis.exceptions.knowledge_errors import InvalidRecordError
 
 pytestmark = pytest.mark.unit
 
@@ -102,7 +102,7 @@ def test_invalid_verdicts_are_rejected(
     reason_enums = tuple(load(ENUMS, "AutoApprovalReasonEnum")(r) for r in reasons)
     cls = verdict_class()
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(InvalidRecordError):
         cls(verdict=verdict_enum, reasons=reason_enums, **extra)
 
 
