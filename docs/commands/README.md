@@ -11,6 +11,7 @@ layer, see [workflows](../workflows/README.md); for the ideas behind the CLI, se
 | `record revise \| get`, `store init` | [record.md](record.md) |
 | `search` | [search.md](search.md) |
 | `remember` | [remember.md](remember.md) |
+| `review auto-approve` | [auto-approve.md](auto-approve.md) |
 | `index sync \| rebuild \| status` | [index.md](index.md) |
 | `catalog register \| revise \| list \| show \| check \| scan \| sync` | [catalog.md](catalog.md) |
 | `consolidation scan \| propose \| show \| list \| accept \| reject` | [consolidation.md](consolidation.md) |

@@ -14,6 +14,7 @@ noesis review accept <ID> [--expected-revision <N>] [--reason "<why>"] [--yes --
 noesis review retract <ID> --reason "<why>" [--yes --idempotency-key <key>] --json
 noesis review log <ID> --json
 noesis review repair [--yes] --json
+noesis review auto-approve [--project <key>] [--limit <n>] [--cursor <c>] [--dry-run | --yes] --json
 ```
 
 - `assertion propose` is space-wide unless you pass `--project` (there is no git fallback here).
@@ -38,6 +39,10 @@ noesis review repair [--yes] --json
   another route. It accepts Knowledge only, one record per transaction, with basis `migration`;
   a rerun finishes what an interruption left. It takes no `<ID>`, `--expected-revision` or
   `--idempotency-key`.
+- Auto-approve: `noesis review auto-approve --project <key> --json` previews which proposed Knowledge noesis would accept
+  (`accept`, `skip` for a person, `revise` = resembles an authoritative record; reported, never written).
+  `--yes` applies; each accept is logged as agent `auto-approve`, basis `auto_approval`, and
+  `review retract` undoes it. Report the counts to the user. Details: docs/commands/auto-approve.md.
 - The user's `--yes` on `review accept` or `review retract` (single or bulk) needs an interactive
   terminal on standard input; otherwise `INTERFACE_006_USER_PRESENCE_REQUIRED`. If you meet it, tell
   the user to run the command themselves; do not look for a way around it.
