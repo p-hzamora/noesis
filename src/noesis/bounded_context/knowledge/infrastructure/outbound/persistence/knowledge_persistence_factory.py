@@ -12,6 +12,7 @@ from noesis.bounded_context.knowledge.application.ports.consolidation import (
 from noesis.bounded_context.knowledge.application.ports.ids import IRecordIdGenerator
 from noesis.bounded_context.knowledge.application.ports.read_repositories import (
     IAssertionReadRepository,
+    IAutoApprovalReadRepository,
     ICatalogEntryReadRepository,
     IRecordReadRepository,
     IReviewDecisionReadRepository,
@@ -27,6 +28,7 @@ from noesis.shared_kernel.application.ports.clock import IClock
 from noesis.shared_kernel.infrastructure.outbound.neo4j import Neo4jClient
 
 from .neo4j_assertion_read_adapter import Neo4jAssertionReadAdapter
+from .neo4j_auto_approval_read_adapter import Neo4jAutoApprovalReadAdapter
 from .neo4j_catalog_entry_read_repository_adapter import (
     Neo4jCatalogEntryReadRepositoryAdapter,
 )
@@ -54,6 +56,7 @@ class KnowledgePersistence:
         review_state_read_repository: Derived review states and pending effects.
         review_decision_read_repository: The decision history of a record.
         consolidation_read_repository: Consolidations and candidate snapshots.
+        auto_approval_read_repository: Proposed Knowledge and the facts auto-approval judges.
     """
 
     uow_factory: KnowledgeUnitOfWorkFactory
@@ -66,6 +69,7 @@ class KnowledgePersistence:
     review_state_read_repository: IReviewStateReadRepository
     review_decision_read_repository: IReviewDecisionReadRepository
     consolidation_read_repository: IConsolidationReadRepository
+    auto_approval_read_repository: IAutoApprovalReadRepository
 
 
 def build_knowledge_persistence(
@@ -96,4 +100,5 @@ def build_knowledge_persistence(
         review_state_read_repository=Neo4jReviewStateReadAdapter(client),
         review_decision_read_repository=Neo4jReviewDecisionReadAdapter(client),
         consolidation_read_repository=Neo4jConsolidationReadAdapter(client),
+        auto_approval_read_repository=Neo4jAutoApprovalReadAdapter(client),
     )

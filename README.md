@@ -144,6 +144,7 @@ noesis curate apply --decisions-file FILE|- [--dry-run] # store candidates you w
 noesis curate parked
 noesis curate retry TICKET|--all [--yes]  # failed curations
 noesis review queue|accept|retract|log|repair   # decide what agents proposed
+noesis review auto-approve [--yes]               # let noesis accept the clean proposals (previews by default)
 noesis consolidation scan|propose|show|list|accept|reject   # merge overlapping accepted knowledge
 noesis assertion propose|list               # assertions about records
 noesis record revise|get ...                # revise and read records of the knowledge store

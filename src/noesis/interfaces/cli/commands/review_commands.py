@@ -1,4 +1,4 @@
-"""`noesis review`: the queue, accept, retract, the decision log and repair.
+"""`noesis review`: the queue, accept, auto-approve, retract, the decision log and repair.
 
 Check order (20-review.md): usage errors (exit 2, no I/O); user presence, then the bulk
 accept's actor check (the handler, before any store access); store access; the rest is the
@@ -12,6 +12,7 @@ import typer
 
 from noesis.bounded_context.knowledge.application.dtos import (
     AcceptResultDto,
+    AutoApproveResultDto,
     BulkAcceptResultDto,
     RepairResultDto,
     RetractResultDto,
@@ -24,6 +25,9 @@ from noesis.bounded_context.knowledge.application.handlers.commands.accept_asser
 )
 from noesis.bounded_context.knowledge.application.handlers.commands.accept_knowledge_handler import (
     AcceptKnowledgeCommand,
+)
+from noesis.bounded_context.knowledge.application.handlers.commands.auto_approve_knowledge_handler import (
+    AutoApproveKnowledgeCommand,
 )
 from noesis.bounded_context.knowledge.application.handlers.commands.bulk_accept_knowledge_by_tag_handler import (
     BulkAcceptKnowledgeByTagCommand,
@@ -59,11 +63,12 @@ from noesis.core import Environment
 from noesis.exceptions import RecordNotFoundError, RecordNotReviewableError
 from noesis.interfaces.cli import output
 from noesis.interfaces.cli.actor import resolve_actor
-from noesis.interfaces.cli.bootstrap import KnowledgeHandlers, with_knowledge
+from noesis.interfaces.cli.bootstrap import KnowledgeHandlers, with_auto_approve, with_knowledge
 from noesis.interfaces.cli.options import JsonOption
 from noesis.interfaces.cli.record_inputs import usage
 from noesis.interfaces.cli.responses import (
     ReviewAcceptResponse,
+    ReviewAutoApproveResponse,
     ReviewBulkAcceptResponse,
     ReviewLogResponse,
     ReviewQueueResponse,
@@ -74,7 +79,7 @@ from noesis.interfaces.cli.state import cli_state
 from noesis.interfaces.cli.user_presence import require_user_presence
 
 review_app: typer.Typer = typer.Typer(
-    help="Review what agents proposed: the queue, accept, retract, the log and repair.",
+    help="Review what agents proposed: the queue, accept, auto-approve, retract, the log and repair.",
     no_args_is_help=True,
 )
 
@@ -363,3 +368,54 @@ def repair(
         with_knowledge(env, lambda handlers: handlers.repair_supersession.handle(command))
     )
     output.emit(ReviewRepairResponse.from_dto(result))
+
+
+@review_app.command("auto-approve")
+def auto_approve(
+    context: typer.Context,
+    project: Annotated[
+        str | None,
+        typer.Option(
+            "--project", help="Only this project's records (space-wide ones are skipped)."
+        ),
+    ] = None,
+    limit: Annotated[
+        int,
+        typer.Option("--limit", min=1, show_default=True, help="Most records judged per run."),
+    ] = DEFAULT_QUEUE_LIMIT,
+    cursor: Annotated[
+        str | None, typer.Option("--cursor", help="The previous run's next_cursor.")
+    ] = None,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Preview explicitly (the default; excludes --yes).")
+    ] = False,
+    yes: YesOption = False,
+    as_json: JsonOption = False,
+) -> None:
+    """Accept the clean proposed knowledge: no duplicate, conflict or doubt about its origin.
+
+    Without --yes nothing is written: the result shows what would happen. Records that
+    resemble an authoritative one are reported (`revise`), never accepted. Each accepted
+    record is audited with basis `auto_approval`; `noesis review retract` undoes one.
+    """
+    if dry_run and yes:
+        raise usage(context, "--dry-run and --yes exclude each other.", "--dry-run")
+    if project is not None and not project.strip():
+        raise usage(context, "--project must not be blank.", "--project")
+    if cursor is not None and not cursor.strip():
+        raise usage(context, "--cursor must not be blank.", "--cursor")
+    env: Environment = cli_state(context).environment()
+    actor: Actor = resolve_actor(env.identity)
+    require_user_presence(actor, applying=yes)
+    command = AutoApproveKnowledgeCommand(
+        space_key=Key(value=env.knowledge.knowledge_space),
+        invoker=actor,
+        project=Key(value=project.strip()) if project else None,
+        limit=limit,
+        cursor=cursor.strip() if cursor else None,
+        apply=yes,
+    )
+    result: AutoApproveResultDto = asyncio.run(
+        with_auto_approve(env, lambda handler: handler.handle(command))
+    )
+    output.emit(ReviewAutoApproveResponse.from_dto(result))

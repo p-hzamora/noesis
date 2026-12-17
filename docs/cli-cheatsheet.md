@@ -12,6 +12,7 @@
 | See whether a commit batch reached the curator | `noesis capture runs --session SESSION_ID` |
 | Check whether your last commit was captured, from any terminal | `noesis capture runs --limit 5` |
 | Find proposed knowledge awaiting review | `noesis review queue --type knowledge` |
+| Preview which proposed knowledge noesis would accept itself | `noesis review auto-approve --project KEY` (add `--yes` to apply) |
 
 Run project commands from the relevant Git checkout. For capture, use the session ID printed by `capture on`. Claude’s hooks collect eligible commits into a work brief. In live mode, the curator decides what to keep. In dry-run mode, the journal shows the brief without running the curator.
 
@@ -277,6 +278,18 @@ Accept a proposed record, or (--tag T --all) every proposed record carrying a ta
 | `--idempotency-key IDEMPOTENCY_KEY` | Key of this decision (required with --yes for an id). |
 | `--tag TAG` | Bulk accept: every proposed knowledge record with this tag. |
 | `--all` | Bulk accept: confirms the whole tag. |
+
+### `noesis review auto-approve`
+
+Accept the clean proposed knowledge: no duplicate, conflict or doubt about its origin. Without `--yes` it previews.
+
+| Argument or flag | Meaning |
+|---|---|
+| `--project PROJECT` | Only this project's records (space-wide ones are skipped). |
+| `--limit LIMIT` | Most records judged per run. (default 50) |
+| `--cursor CURSOR` | The previous run's next_cursor. |
+| `--dry-run` | Preview explicitly (the default; excludes --yes). |
+| `--yes` | Apply the decision (without it, only preview it). |
 
 ### `noesis review retract RECORD_ID`
 

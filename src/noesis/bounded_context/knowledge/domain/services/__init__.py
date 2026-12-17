@@ -1,6 +1,7 @@
 """Stateless domain services of the Knowledge context."""
 
 from .assertion_statement_policy import AssertionStatementPolicy
+from .auto_approval_policy import AutoApprovalPolicy
 from .capture_key_policy import CaptureKeyPolicy
 from .consolidation_policies import (
     ConsolidationEligibilityPolicy,
@@ -15,6 +16,7 @@ from .review_state import authority_of, effective_status_of
 from .text_overlap_policy import TextOverlapPolicy
 
 __all__ = [
+    "AutoApprovalPolicy",
     "AssertionStatementPolicy",
     "CaptureKeyPolicy",
     "ConsolidationEligibilityPolicy",

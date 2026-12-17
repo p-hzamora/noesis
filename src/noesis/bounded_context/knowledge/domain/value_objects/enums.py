@@ -123,6 +123,7 @@ class DecisionBasisEnum(StrEnum):
     AGENT_PROJECT = "agent_project"
     SUPERSESSION_EFFECT = "supersession_effect"
     MIGRATION = "migration"
+    AUTO_APPROVAL = "auto_approval"
 
 
 class ReviewTransitionEnum(StrEnum):
@@ -180,3 +181,42 @@ class ConsolidationProgressEnum(StrEnum):
     PARTIALLY_APPLIED = "partially_applied"
     APPLIED = "applied"
     SUCCESSOR_RETRACTED = "successor_retracted"
+
+
+class AutoApprovalVerdictEnum(StrEnum):
+    """What auto-approval decided for one proposed record.
+
+    ACCEPT: the record may be promoted. SKIP: left for a person. REVISE: it resembles an
+    authoritative record, so promoting it would modify that record's topic (not
+    `Knowledge.revise`); it is only reported.
+    """
+
+    ACCEPT = "accept"
+    SKIP = "skip"
+    REVISE = "revise"
+
+
+class AutoApprovalReasonEnum(StrEnum):
+    """Why auto-approval reached its verdict; `CLEAN` is the only reason of an accept.
+
+    `REVISION_CONFLICT` is raised at apply time only; the policy never emits it.
+    """
+
+    CLEAN = "clean"
+    MIGRATED_ORIGIN = "migrated_origin"
+    SCOPE_REQUIRES_USER = "scope_requires_user"
+    SUBTYPE_NOT_ALLOWED = "subtype_not_allowed"
+    INVALID_SOURCE = "invalid_source"
+    EMPTY_CONTENT = "empty_content"
+    CONFLICT = "conflict"
+    LOOKUP_UNAVAILABLE = "lookup_unavailable"
+    DUPLICATE = "duplicate"
+    MODIFIES_AUTHORITATIVE = "modifies_authoritative"
+    REVISION_CONFLICT = "revision_conflict"
+
+
+class SimilarityBandEnum(StrEnum):
+    """How close an authoritative record is to a candidate, as banded by the reconciler."""
+
+    DUPLICATE = "duplicate"
+    RELATED = "related"

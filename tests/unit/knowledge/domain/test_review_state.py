@@ -93,11 +93,15 @@ def test_authority_label_has_exactly_the_five_published_members() -> None:
 @pytest.mark.parametrize(
     ("enum", "values"),
     [
-        (DecisionBasisEnum, {"user", "agent_project", "supersession_effect", "migration"}),
+        (
+            DecisionBasisEnum,
+            {"user", "agent_project", "supersession_effect", "migration", "auto_approval"},
+        ),
         (ReviewTransitionEnum, {"accept", "reject", "retract", "supersede"}),
         (ReviewRequirementEnum, {"user", "agent_or_user"}),
         (AssertionRoleEnum, {"subject", "object", "evidence", "any"}),
     ],
 )
 def test_review_vocabularies_are_closed_sets(enum: type, values: set[str]) -> None:
+    """Kind: new (the `DecisionBasisEnum` case: it gains `auto_approval`; the other cases are unchanged guards)."""
     assert {member.value for member in enum} == values  # type: ignore[attr-defined]

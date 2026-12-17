@@ -1,5 +1,7 @@
 """Who authored a revision or an experience."""
 
+from typing import Final
+
 from pydantic import field_validator
 
 from noesis.bounded_context.knowledge.domain.value_objects.enums import ActorKindEnum
@@ -27,3 +29,7 @@ class Actor(ValueObject):
         if not stripped:
             raise InvalidRecordError("An actor needs a name.", next_steps=["Provide a name."])
         return stripped
+
+
+AUTO_APPROVAL_ACTOR: Final[Actor] = Actor(kind=ActorKindEnum.AGENT, name="auto-approve")
+"""The agent that auto-approval decides as; the audit key is basis `auto_approval`, not this name."""

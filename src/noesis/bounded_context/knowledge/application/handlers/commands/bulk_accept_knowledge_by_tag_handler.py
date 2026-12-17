@@ -19,7 +19,10 @@ from noesis.bounded_context.knowledge.application.ports.schema import IStoreSche
 from noesis.bounded_context.knowledge.application.services.record_changes import (
     pending_changes_from,
 )
-from noesis.bounded_context.knowledge.application.services.review_support import ReviewSupport
+from noesis.bounded_context.knowledge.application.services.review_support import (
+    RERUN_HINT,
+    ReviewSupport,
+)
 from noesis.bounded_context.knowledge.domain.entities import Knowledge, ReviewDecision
 from noesis.bounded_context.knowledge.domain.services import ReviewAuthorityPolicy
 from noesis.bounded_context.knowledge.domain.value_objects import (
@@ -38,7 +41,6 @@ from noesis.utils import FrozenObject
 
 PAGE_SIZE: int = 100
 SAMPLE_SIZE: int = 10
-RERUN_HINT: str = "Rerun the same command; records already accepted are skipped."
 
 
 class BulkAcceptKnowledgeByTagCommand(FrozenObject):

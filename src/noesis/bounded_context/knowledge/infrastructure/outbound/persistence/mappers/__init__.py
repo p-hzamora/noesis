@@ -5,6 +5,7 @@ from .assertion_node_mapper import (
     is_live,
     statement_key_of,
 )
+from .auto_approval_facts_mapper import AutoApprovalFactsMapper
 from .catalog_dto_mapper import CatalogDtoMapper
 from .catalog_entry_node_mapper import CatalogEntryNodeMapper
 from .decision_node_mapper import DecisionNodeMapper
@@ -27,6 +28,7 @@ from .source_node_mapper import SourceNodeMapper
 from .space_node_mapper import SpaceNodeMapper
 
 __all__ = [
+    "AutoApprovalFactsMapper",
     "AssertionNodeMapper",
     "CatalogDtoMapper",
     "CatalogEntryNodeMapper",

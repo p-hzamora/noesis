@@ -10,7 +10,6 @@ from noesis.bounded_context.knowledge.application.dtos import (
     CaptureResultDto,
     CatalogEntryDetailDto,
     ProposeAssertionResultDto,
-    ReconciledRecordDto,
     ReconciliationDto,
     RecordDto,
     RememberedAssertionDto,
@@ -50,6 +49,12 @@ from noesis.bounded_context.knowledge.application.services.idempotency import (
     replay_of,
 )
 from noesis.bounded_context.knowledge.application.services.inputs import ProjectRef, SourceInput
+from noesis.bounded_context.knowledge.application.services.record_reconciler import (
+    DUPLICATE_THRESHOLD,
+    RELATED_THRESHOLD,
+    ReconciliationOutcome,
+    RecordReconciler,
+)
 from noesis.bounded_context.knowledge.application.services.record_reference_resolver import (
     RecordReferenceResolver,
 )
@@ -57,7 +62,6 @@ from noesis.bounded_context.knowledge.application.services.schema_steps import (
     require_initialised,
 )
 from noesis.bounded_context.knowledge.application.services.secret_redactor import SecretRedactor
-from noesis.bounded_context.knowledge.domain.services import TextOverlapPolicy
 from noesis.bounded_context.knowledge.domain.value_objects import (
     Actor,
     AssertionPredicateEnum,
@@ -80,17 +84,12 @@ from noesis.exceptions import (
 from noesis.shared_kernel.application.handlers import IHandler
 from noesis.shared_kernel.application.ports.clock import IClock
 from noesis.shared_kernel.contracts.ports.knowledge import IRelatedRecordFinder
-from noesis.shared_kernel.contracts.retrieval import RecordSearchHitContract
 from noesis.shared_kernel.domain import JsonValue
 from noesis.utils import FrozenObject
 
 REMEMBER_COMMAND: str = "remember"
 MARKER_SUFFIX: str = "#remember"
 KEY_PREFIX: str = "remember:"
-DUPLICATE_THRESHOLD: float = 0.8
-RELATED_THRESHOLD: float = 0.3
-LOOKUP_HITS: int = 10
-QUERY_BODY_CHARACTERS: int = 200
 CONSOLIDATE_NEXT_STEP: str = (
     "Once both are accepted, `noesis consolidation propose --member {existing} --member {new} "
     "--title ... --body ... --rationale ...` can merge them; nothing is merged automatically."
@@ -178,9 +177,12 @@ class RememberHandler(IHandler[RememberCommand, RememberResultDto]):
         self._propose: ProposeAssertionHandler = propose_assertion
         self._records: IRecordReadRepository = records
         self._catalog: ICatalogEntryReadRepository = catalog
-        self._finder: IRelatedRecordFinder = finder
-        self._duplicate: float = duplicate_threshold
-        self._related: float = related_threshold
+        self._reconciler: RecordReconciler = RecordReconciler(
+            finder=finder,
+            records=records,
+            duplicate_threshold=duplicate_threshold,
+            related_threshold=related_threshold,
+        )
         self._references: RecordReferenceResolver = RecordReferenceResolver(
             uow_factory=uow_factory, clock=clock, ids=ids
         )
@@ -310,47 +312,14 @@ class RememberHandler(IHandler[RememberCommand, RememberResultDto]):
 
     async def _reconcile(self, action: RememberCommand, space_id: SpaceId) -> ReconciliationDto:
         """Duplicates and related records; a lookup that cannot answer is a warning."""
-        text: str = _text_of(action)
-        try:
-            found: RecordSearchHitContract = await self._finder.find(
-                _query_of(action),
-                space_id=space_id.value,
-                project_key=action.project.key.value if action.project else None,
-                limit=LOOKUP_HITS,
-            )
-        except AppException as error:
-            return ReconciliationDto(
-                warnings=(
-                    f"Similar-record lookup unavailable ({error.error_code}); "
-                    "nothing was checked for duplicates.",
-                )
-            )
-        duplicates: list[ReconciledRecordDto] = []
-        related: list[ReconciledRecordDto] = []
-        for hit in found.hits:
-            record: RecordDto | None = await self._records.get_by_id(
-                RecordId(value=hit.record_id), space_id=space_id
-            )
-            if record is None:
-                continue
-            score: float = round(TextOverlapPolicy.score(text, _record_text(record)), 3)
-            item = ReconciledRecordDto(
-                id=hit.record_id, score=score, authority=hit.authority, title=hit.title
-            )
-            if score >= self._duplicate and hit.record_type == action.kind.value:
-                duplicates.append(item)
-            elif score >= self._related:
-                related.append(item)
-        warnings: tuple[str, ...] = (
-            ("The semantic index is not queryable; only lexical matches were checked.",)
-            if found.semantic_state in ("absent", "unavailable")
-            else ()
+        outcome: ReconciliationOutcome = await self._reconciler.reconcile(
+            title=action.title,
+            body=action.body,
+            record_type=action.kind.value,
+            space_id=space_id,
+            project_key=action.project.key.value if action.project else None,
         )
-        return ReconciliationDto(
-            duplicates=tuple(sorted(duplicates, key=_best_first)),
-            related=tuple(sorted(related, key=_best_first)),
-            warnings=warnings,
-        )
+        return outcome.reconciliation
 
     async def _capture(self, action: RememberCommand, key: str) -> CaptureResultDto:
         if action.kind is RememberKindEnum.KNOWLEDGE:
@@ -482,28 +451,10 @@ def _trimmed(action: RememberCommand) -> RememberCommand:
     )
 
 
-def _best_first(item: ReconciledRecordDto) -> float:
-    return -item.score
-
-
 def _present[T](value: T | None) -> T:
     if value is None:  # pragma: no cover - _check_shape guarantees it
         raise InvalidRecordError("Knowledge needs a title and a subtype.")
     return value
-
-
-def _text_of(action: RememberCommand) -> str:
-    return f"{action.title or ''} {action.body}".strip()
-
-
-def _query_of(action: RememberCommand) -> str:
-    return f"{action.title or ''} {action.body[:QUERY_BODY_CHARACTERS]}".strip()
-
-
-def _record_text(record: RecordDto) -> str:
-    if record.revision is not None:
-        return f"{record.revision.title} {record.revision.body or ''}".strip()
-    return record.body or ""
 
 
 def _without(reconciliation: ReconciliationDto, record_id: str) -> ReconciliationDto:

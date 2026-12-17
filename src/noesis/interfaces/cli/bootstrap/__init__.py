@@ -6,6 +6,7 @@ patching anything.
 """
 
 from .agent_hooks_handlers_builder import AgentHooksHandlers, build_agent_hooks, build_codex_hooks
+from .auto_approve_handlers_builder import build_auto_approve, with_auto_approve
 from .capture_handlers_builder import (
     CAPTURE_FOLDER,
     LOCK_TIMEOUT_SECONDS,
@@ -73,6 +74,7 @@ __all__ = [
     "LOCK_TIMEOUT_SECONDS",
     "UPDATE_CHECK_TIMEOUT_SECONDS",
     "build_agent_hooks",
+    "build_auto_approve",
     "build_codex_hooks",
     "build_catalog_availability_adapter",
     "build_resource_catalog_reader",
@@ -100,6 +102,7 @@ __all__ = [
     "related_lookup_mode",
     "run_diagnostics",
     "run_update_check",
+    "with_auto_approve",
     "with_consolidation",
     "with_knowledge",
     "with_remember",
