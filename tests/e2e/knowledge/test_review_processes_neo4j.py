@@ -179,7 +179,8 @@ def _id(result: ProcessResult, field: str = "record_id") -> str:
 
 
 def _effects(result: ProcessResult) -> list[tuple[str, str]]:
-    return [(e["record_id"], e["outcome"]) for e in result.result["effects"]]  # type: ignore[union-attr]
+    (item,) = result.result["items"]  # type: ignore[misc]
+    return [(e["record_id"], e["outcome"]) for e in item["effects"]]
 
 
 # --- AC-001, AC-002, AC-003 ---------------------------------------------------------------------
@@ -192,7 +193,7 @@ def test_ac001_agent_accepts_project_knowledge(initialised: dict[str, str]) -> N
     accepted = run_noesis(_accept(record, "ac001"), agent)
 
     assert accepted.code == 0, (accepted.stdout, accepted.stderr)
-    result = accepted.result
+    (result,) = accepted.result["items"]  # type: ignore[misc]
     assert (result["status"], result["pinned_revision"], result["decision_seq"]) == (
         "accepted",
         1,
@@ -238,7 +239,8 @@ def test_ac003_user_accepts_global(initialised: dict[str, str]) -> None:
     accepted = run_noesis(_accept(record, "ac003"), env_user(initialised), tty=True)
 
     assert accepted.code == 0, (accepted.stdout, accepted.stderr)
-    assert (accepted.result["status"], accepted.result["basis"]) == ("accepted", "user")
+    (item,) = accepted.result["items"]  # type: ignore[misc]
+    assert (item["status"], item["basis"]) == ("accepted", "user")
     (decision,) = _log(initialised, record)
     assert decision["actor"]["kind"] == "user" and decision["actor"]["session"] is None
 
@@ -463,9 +465,10 @@ def test_ac015_accept_replay_by_key(
         (second.stdout, second.stderr),
     ]
     drop = {"replayed"}
-    assert {k: v for k, v in first.result.items() if k not in drop} == {
-        k: v for k, v in second.result.items() if k not in drop
-    }
+    assert [{k: v for k, v in i.items() if k not in drop} for i in first.result["items"]] == [  # type: ignore[union-attr]
+        {k: v for k, v in i.items() if k not in drop}
+        for i in second.result["items"]  # type: ignore[union-attr]
+    ]
     assert len(_log(initialised, record)) == 1
     assert different.code == 1
     assert different.error["code"] == "KNOWLEDGE_203_IDEMPOTENCY_KEY_REUSED"

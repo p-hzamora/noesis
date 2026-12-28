@@ -91,6 +91,8 @@ async def test_ac014_queue_scope_and_decidability(review_env: ReviewNeo4jEnv) ->
     assert by_id[ids["k_p"].value].type == "knowledge"
     assert by_id[ids["a_p"].value].type == "assertion"
     assert by_id[ids["k_p"].value].title == "Retry policy"
+    assert by_id[ids["k_p"].value].head_revision == 1
+    assert by_id[ids["a_p"].value].head_revision is None
     assert all(not hasattr(item, "drifted") for item in for_project.items)
     assert [item.id for item in only_global.items] == [ids["k_g"].value]
     assert {item.id for item in everything.items} == proposed

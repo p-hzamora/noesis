@@ -39,6 +39,7 @@ from noesis.exceptions import (
     ReferenceNotInSpaceError,
     RelatedLookupUnavailableError,
     RememberPartiallyAppliedError,
+    ReviewAcceptIncompleteError,
     RevisionConflictError,
     SimilarityUnavailableError,
     SpaceNotFoundError,
@@ -128,6 +129,11 @@ CASES: list[tuple[type[Exception], str, type[Exception]]] = [
     (
         RememberPartiallyAppliedError,
         "KNOWLEDGE_296_REMEMBER_PARTIALLY_APPLIED",
+        ApplicationException,
+    ),
+    (
+        ReviewAcceptIncompleteError,
+        "KNOWLEDGE_297_REVIEW_ACCEPT_INCOMPLETE",
         ApplicationException,
     ),
 ]

@@ -373,8 +373,9 @@ def test_expected_revision_is_required_for_knowledge_and_not_for_an_assertion(
 
     assert code == 1
     assert _error(missing)["code"] == "KNOWLEDGE_223_EXPECTED_REVISION_REQUIRED"
-    assert assertion_code == 0 and _result(accepted)["status"] == "accepted"
-    assert _result(accepted)["pinned_revision"] is None
+    (item,) = _result(accepted)["items"]
+    assert assertion_code == 0 and item["status"] == "accepted"
+    assert item["pinned_revision"] is None
 
 
 @pytest.mark.parametrize("stored", ["proposed", "accepted"])
@@ -425,7 +426,9 @@ def test_previews_report_the_result_and_write_nothing(
     )
 
     assert accept_code == retract_code == repair_code == 0
-    assert _result(accept)["applied"] is False and _result(accept)["status"] == "accepted"
+    (previewed,) = _result(accept)["items"]
+    assert _result(accept)["applied"] is False and previewed["status"] == "accepted"
+    assert previewed["outcome"] == "would_accept" and previewed["applied"] is False
     assert _result(retract)["applied"] is False and _result(retract)["outcome"] == "rejected"
     assert _result(repair)["applied"] is False and _result(repair)["effects"] == []
     assert refused_code == 1
@@ -614,6 +617,7 @@ def test_review_queue_lists_what_needs_review_with_who_may_decide(
         "Retry policy",
         "agent_or_user",
     )
+    assert scoped["head_revision"] == 1 and assertion["head_revision"] is None
     assert scoped["decidable_by_caller"] is True and scoped["evidence_count"] is None
     assert scoped["consolidation_id"] is None and scoped["applicability"]["project_key"] == "acme"
     assert (global_["requires"], global_["decidable_by_caller"]) == ("user", False)
@@ -633,7 +637,7 @@ def test_a_user_accepts_in_a_terminal_and_the_decision_names_the_user(
 
     code, envelope = run_json(capsys, _accept(record, "u1"))
 
-    result = _result(envelope)
+    (result,) = _result(envelope)["items"]
     assert code == 0
     assert (result["status"], result["basis"], result["pinned_revision"]) == ("accepted", "user", 1)
     assert result["applied"] is True and result["decision_seq"] == 1 and result["effects"] == []
@@ -660,3 +664,96 @@ def test_a_rejected_proposal_with_a_new_project_writes_nothing(
     assert code == kind_code == 1
     assert _error(envelope)["code"] == _error(kind)["code"] == "KNOWLEDGE_020_INVALID_ASSERTION"
     assert graph_digest(store) == digest
+
+
+# --- several ids, derived keys ---------------------------------------------------------------------
+
+
+def test_several_ids_are_accepted_without_a_key_and_a_retry_replays(
+    store: Neo4jConnectionSettings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    async def seed(env: ReviewNeo4jEnv) -> list[RecordId]:
+        return [await env.capture(f"k{i}", project="acme") for i in range(3)]
+
+    ids = _seed(store, seed)
+    _agent(monkeypatch)
+    argv = ["review", "accept", *(f"{r.value}@1" for r in ids), "--reason", "reviewed", "--yes"]
+
+    code, first = run_json(capsys, argv)
+    retry_code, retry = run_json(capsys, argv)
+
+    assert code == retry_code == 0
+    result = _result(first)
+    assert result["counts"] == {"requested": 3, "accepted": 3, "failed": 0}
+    assert [i["id"] for i in result["items"]] == [r.value for r in ids]
+    assert [i["replayed"] for i in _result(retry)["items"]] == [True, True, True]
+    assert all(len(_log(capsys, r)) == 1 for r in ids)
+
+
+def test_a_partial_failure_lists_every_record_and_keeps_the_accepted_ones(
+    store: Neo4jConnectionSettings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    async def seed(env: ReviewNeo4jEnv) -> tuple[RecordId, RecordId]:
+        return await env.capture("ok", project="acme"), await env.capture("global")
+
+    scoped, global_ = _seed(store, seed)
+    _agent(monkeypatch)
+
+    code, envelope = run_json(
+        capsys,
+        ["review", "accept", f"{scoped.value}@1", f"{global_.value}@1", f"{MISSING_ID}@1", "--yes"],
+    )
+
+    error = _error(envelope)
+    assert code == 1
+    assert error["code"] == "KNOWLEDGE_297_REVIEW_ACCEPT_INCOMPLETE"
+    assert error["metadata"]["counts"] == {"requested": 3, "accepted": 1, "failed": 2}
+    outcomes = [(i["id"], i["outcome"]) for i in error["metadata"]["items"]]
+    assert outcomes == [
+        (scoped.value, "accepted"),
+        (global_.value, "failed"),
+        (MISSING_ID, "failed"),
+    ]
+    assert error["metadata"]["items"][1]["code"] == "KNOWLEDGE_022_REVIEW_NOT_AUTHORISED"
+    assert error["metadata"]["items"][2]["code"] == "KNOWLEDGE_201_RECORD_NOT_FOUND"
+    assert len(_log(capsys, scoped)) == 1 and _log(capsys, global_) == []
+
+
+def test_a_preview_of_several_ids_writes_nothing(
+    store: Neo4jConnectionSettings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    async def seed(env: ReviewNeo4jEnv) -> list[RecordId]:
+        return [await env.capture(f"p{i}", project="acme") for i in range(2)]
+
+    ids = _seed(store, seed)
+    _agent(monkeypatch)
+    digest = graph_digest(store)
+
+    code, envelope = run_json(capsys, ["review", "accept", *(f"{r.value}@1" for r in ids)])
+
+    assert code == 0
+    assert [i["outcome"] for i in _result(envelope)["items"]] == ["would_accept"] * 2
+    assert graph_digest(store) == digest
+
+
+def test_retract_without_a_key_derives_one_and_a_retry_replays(
+    store: Neo4jConnectionSettings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    record = _seed(store, lambda e: e.capture("k", project="acme"))
+    _agent(monkeypatch)
+    argv = ["review", "retract", record.value, "--reason", "wrong", "--yes"]
+
+    code, first = run_json(capsys, argv)
+    _, retry = run_json(capsys, argv)
+
+    assert code == 0
+    assert _result(first)["replayed"] is False and _result(retry)["replayed"] is True
+    assert len(_log(capsys, record)) == 1

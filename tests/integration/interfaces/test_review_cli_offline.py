@@ -44,8 +44,8 @@ def _without(argv: list[str], option: str) -> list[str]:
 USAGE_ERRORS: dict[str, list[str]] = {
     "queue project and global": ["review", "queue", "--project", "acme", "--global"],
     "retract without reason": ["review", "retract", ID, "--yes", "--idempotency-key", "k"],
-    "retract yes without key": ["review", "retract", ID, "--reason", "r", "--yes"],
-    "accept yes without key": ["review", "accept", ID, "--yes"],
+    "retract blank key": ["review", "retract", ID, "--reason", "r", "--idempotency-key", " "],
+    "accept blank key": ["review", "accept", ID + "@1", "--idempotency-key", ""],
     "propose without source": _without(PROPOSE, "--source"),
     "propose without rationale": _without(PROPOSE, "--rationale"),
     "propose without predicate": _without(PROPOSE, "--predicate"),
@@ -69,13 +69,44 @@ BULK_USAGE_ERRORS: dict[str, list[str]] = {
     ],
     "key with tag": ["review", "accept", "--tag", TAG, "--all", "--yes", "--idempotency-key", "k"],
     "neither id nor tag": ["review", "accept"],
+    "ids with tag": ["review", "accept", f"{ID}@1", f"{OTHER_ID}@1", "--tag", TAG, "--all"],
+}
+ACCEPT_MANY_USAGE_ERRORS: dict[str, list[str]] = {
+    "revision not a number": ["review", "accept", f"{ID}@x"],
+    "revision zero": ["review", "accept", f"{ID}@0"],
+    "revision negative": ["review", "accept", f"{ID}@-1"],
+    "revision with underscore": ["review", "accept", f"{ID}@1_0"],
+    "revision with a sign": ["review", "accept", f"{ID}@+1"],
+    "revision in another script": ["review", "accept", f"{ID}@\u0661"],
+    "revision empty": ["review", "accept", f"{ID}@"],
+    "revision twice": ["review", "accept", f"{ID}@1@2"],
+    "no id before the at": ["review", "accept", "@1"],
+    "revision and expected revision": [
+        "review",
+        "accept",
+        f"{ID}@1",
+        "--expected-revision",
+        "1",
+    ],
+    "expected revision with two ids": [
+        "review",
+        "accept",
+        ID,
+        OTHER_ID,
+        "--expected-revision",
+        "1",
+    ],
+    "key with two ids": ["review", "accept", f"{ID}@1", f"{OTHER_ID}@1", "--idempotency-key", "k"],
+    "same id twice": ["review", "accept", f"{ID}@1", f"{ID}@1"],
+    "same id with two revisions": ["review", "accept", f"{ID}@1", f"{ID}@2"],
+    "same id bare and pinned": ["review", "accept", ID, f"{ID}@1"],
 }
 
 
 @pytest.mark.parametrize(
     "argv",
-    [*USAGE_ERRORS.values(), *BULK_USAGE_ERRORS.values()],
-    ids=[*USAGE_ERRORS, *BULK_USAGE_ERRORS],
+    [*USAGE_ERRORS.values(), *BULK_USAGE_ERRORS.values(), *ACCEPT_MANY_USAGE_ERRORS.values()],
+    ids=[*USAGE_ERRORS, *BULK_USAGE_ERRORS, *ACCEPT_MANY_USAGE_ERRORS],
 )
 def test_usage_errors_exit_2_with_a_closed_port_and_do_no_io(
     argv: list[str], monkeypatch: pytest.MonkeyPatch
@@ -260,14 +291,13 @@ def test_auto_approve_applying_as_a_user_without_a_terminal_is_refused_before_th
     assert _error(envelope)["next_steps"]
 
 
-def test_existing_review_accept_usage_error_is_unchanged(
+def test_accept_with_yes_no_longer_needs_a_key(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Kind: guard. `review accept --yes` without a key still exits 2 with the same message."""
+    """Kind: change. The key is optional, so `--yes` without one gets past the usage checks."""
     use_closed_store(monkeypatch)
 
     code = run(["review", "accept", ID, "--yes"])
 
-    err = capsys.readouterr().err
-    assert code == 2
-    assert "--idempotency-key is required with --yes" in err
+    assert code == 1
+    assert "--idempotency-key is required" not in capsys.readouterr().err

@@ -153,3 +153,14 @@ async def test_the_review_schema_step_is_required() -> None:
 
     with pytest.raises(StoreNotInitialisedError):
         await env.list_review_queue.handle(queue(USER))
+
+
+async def test_knowledge_items_carry_their_head_revision_and_assertions_do_not() -> None:
+    env = await make_review_env()
+    ids = await fixture(env)
+
+    page = await env.list_review_queue.handle(queue(USER))
+
+    by_id = {item.id: item for item in page.items}
+    assert by_id[ids["k_p"].value].head_revision == 1
+    assert by_id[ids["a_p"].value].head_revision is None

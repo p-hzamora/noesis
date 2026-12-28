@@ -40,6 +40,9 @@ from noesis.bounded_context.knowledge.application.handlers.commands.accept_asser
 from noesis.bounded_context.knowledge.application.handlers.commands.accept_knowledge_handler import (
     AcceptKnowledgeHandler,
 )
+from noesis.bounded_context.knowledge.application.handlers.commands.accept_records_handler import (
+    AcceptRecordsHandler,
+)
 from noesis.bounded_context.knowledge.application.handlers.commands.apply_supersession_handler import (
     ApplySupersessionHandler,
 )
@@ -594,6 +597,7 @@ class FakeReviewQueueReadRepository(IReviewQueueReadRepository):
                     ),
                     project_key=found.project_key,
                     tags=found.tags,
+                    head_revision=None if is_assertion else record.head_number,
                     evidence_count=len(record.evidence_ids) if is_assertion else None,
                     consolidation_id=None,
                 )
@@ -650,6 +654,21 @@ class ReviewEnv:
     def accept_knowledge(self, uow_factory: Any = None) -> AcceptKnowledgeHandler:
         """AcceptKnowledgeHandler over the fakes."""
         return AcceptKnowledgeHandler(**self._deps(uow_factory))
+
+    def accept_records(
+        self, uow_factory: Any = None, *, schema: Any = None
+    ) -> AcceptRecordsHandler:
+        """AcceptRecordsHandler over the fakes (its accept handlers share `uow_factory`)."""
+        deps = self._deps(uow_factory)
+        if schema is not None:
+            deps["schema"] = schema
+        return AcceptRecordsHandler(
+            accept_knowledge=AcceptKnowledgeHandler(**deps),
+            accept_assertion=AcceptAssertionHandler(**deps),
+            review_states=GetReviewStatesHandler(
+                read_repository=self.state_read, records=self.records, schema=deps["schema"]
+            ),
+        )
 
     def accept_assertion(self, uow_factory: Any = None) -> AcceptAssertionHandler:
         """AcceptAssertionHandler over the fakes."""
