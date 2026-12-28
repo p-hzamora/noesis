@@ -68,6 +68,9 @@ from .remember_result_dto import (
     RememberResultDto,
 )
 from .review_dtos import (
+    AcceptCountsDto,
+    AcceptItemDto,
+    AcceptManyResultDto,
     AcceptResultDto,
     AssertionDto,
     AssertionSummaryDto,
@@ -118,6 +121,9 @@ __all__ = [
     "ProducedRecordDto",
     "ScanCandidateDto",
     "ScanGroupDto",
+    "AcceptCountsDto",
+    "AcceptItemDto",
+    "AcceptManyResultDto",
     "AcceptResultDto",
     "AssertionDto",
     "AssertionEndpointDto",

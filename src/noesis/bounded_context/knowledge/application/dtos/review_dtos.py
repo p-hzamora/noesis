@@ -17,6 +17,7 @@ class ReviewQueueItemDto(BaseDto):
         project_id: Applicability project id, or None when space-wide.
         project_key: Applicability project key, or None when space-wide.
         tags: Applicability tags.
+        head_revision: Head revision (Knowledge); None for an assertion.
         evidence_count: Evidence records (assertion); None for Knowledge.
         consolidation_id: Consolidation that produced it, or None.
         requires: `user` or `agent_or_user`; filled by the handler.
@@ -32,6 +33,7 @@ class ReviewQueueItemDto(BaseDto):
     project_id: str | None = None
     project_key: str | None = None
     tags: tuple[str, ...] = ()
+    head_revision: int | None = None
     evidence_count: int | None = None
     consolidation_id: str | None = None
     requires: str | None = None
@@ -316,6 +318,73 @@ class AcceptResultDto(BaseDto):
     applied: bool
     space_id: str
     replayed: bool = False
+
+
+class AcceptItemDto(BaseDto):
+    """The outcome of one record in an accept call.
+
+    An accepted (or would-accept) item carries what a single accept returns; a failed item
+    carries the error instead.
+
+    Attributes:
+        id: Record id.
+        outcome: `accepted`, `would_accept` (preview) or `failed`.
+        type: `knowledge` or `assertion`; None when failed.
+        status: Status after the decision; None when failed.
+        pinned_revision: Head judged (Knowledge), else None.
+        decision_seq: Sequence of the decision; None when failed.
+        basis: Basis of the decision; None when failed.
+        effects: Supersession effects run by the accept.
+        conflicts: Always empty.
+        applied: False for a preview; None when failed.
+        replayed: True when the key was already used.
+        code: Error code of a failed item.
+        message: Error message of a failed item.
+        next_steps: Error next steps of a failed item.
+    """
+
+    id: str
+    outcome: str
+    type: str | None = None
+    status: str | None = None
+    pinned_revision: int | None = None
+    decision_seq: int | None = None
+    basis: str | None = None
+    effects: tuple[EffectDto, ...] = ()
+    conflicts: tuple[str, ...] = ()
+    applied: bool | None = None
+    replayed: bool = False
+    code: str | None = None
+    message: str | None = None
+    next_steps: tuple[str, ...] = ()
+
+
+class AcceptCountsDto(BaseDto):
+    """Counts of an accept call.
+
+    Attributes:
+        requested: Records asked for.
+        accepted: Records accepted (would-accept in a preview).
+        failed: Records that failed.
+    """
+
+    requested: int
+    accepted: int
+    failed: int
+
+
+class AcceptManyResultDto(BaseDto):
+    """Result of accepting one or more records.
+
+    Attributes:
+        applied: False for a preview.
+        counts: Requested, accepted and failed.
+        items: One item per record, in the order given.
+    """
+
+    applied: bool
+    counts: AcceptCountsDto
+    items: tuple[AcceptItemDto, ...]
 
 
 class RetractResultDto(BaseDto):

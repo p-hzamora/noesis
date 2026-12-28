@@ -1,7 +1,9 @@
 """`noesis review` output."""
 
 from noesis.bounded_context.knowledge.application.dtos import (
-    AcceptResultDto,
+    AcceptCountsDto,
+    AcceptItemDto,
+    AcceptManyResultDto,
     AutoApproveResultDto,
     BulkAcceptResultDto,
     EffectDto,
@@ -36,11 +38,12 @@ class ReviewEffectResponse(FrozenObject):
         return cls(record_id=dto.record_id, outcome=dto.outcome, reason=dto.reason)
 
 
-class ReviewAcceptResponse(IRenderableResponse):
-    """`noesis review accept <id>`: the decision, or what it would be without `--yes`.
+class ReviewAcceptItemResponse(FrozenObject):
+    """One accepted record of `noesis review accept`.
 
     Attributes:
         id: Record id.
+        outcome: `accepted`, or `would_accept` in a preview.
         type: `knowledge` or `assertion`.
         status: Status after the decision.
         pinned_revision: Head judged (knowledge), else None.
@@ -53,6 +56,7 @@ class ReviewAcceptResponse(IRenderableResponse):
     """
 
     id: str
+    outcome: str
     type: str
     status: str
     pinned_revision: int | None = None
@@ -64,19 +68,13 @@ class ReviewAcceptResponse(IRenderableResponse):
     replayed: bool = False
 
     @classmethod
-    def from_dto(cls, dto: AcceptResultDto) -> ReviewAcceptResponse:
-        """The response for a handler result."""
-        return cls(
-            id=dto.id,
-            type=dto.type,
-            status=dto.status,
-            pinned_revision=dto.pinned_revision,
-            decision_seq=dto.decision_seq,
-            basis=dto.basis,
-            effects=tuple(ReviewEffectResponse.from_dto(effect) for effect in dto.effects),
-            conflicts=dto.conflicts,
-            applied=dto.applied,
-            replayed=dto.replayed,
+    def from_dto(cls, dto: AcceptItemDto) -> ReviewAcceptItemResponse:
+        """The response item for a successful item (every field of one is set)."""
+        return cls.model_validate(
+            {
+                **dto.model_dump(exclude={"effects", "code", "message", "next_steps"}),
+                "effects": tuple(ReviewEffectResponse.from_dto(e) for e in dto.effects),
+            }
         )
 
     def render(self) -> str:
@@ -88,6 +86,52 @@ class ReviewAcceptResponse(IRenderableResponse):
             + (f" ({effect.reason})" if effect.reason else "")
             for effect in self.effects
         ]
+        return "\n".join(lines)
+
+
+class ReviewAcceptCountsResponse(FrozenObject):
+    """How many records an accept call asked for, accepted and failed.
+
+    Attributes:
+        requested: Records asked for.
+        accepted: Records accepted (would-accept in a preview).
+        failed: Records that failed; always 0 on success.
+    """
+
+    requested: int
+    accepted: int
+    failed: int
+
+    @classmethod
+    def from_dto(cls, dto: AcceptCountsDto) -> ReviewAcceptCountsResponse:
+        """The response counts."""
+        return cls(requested=dto.requested, accepted=dto.accepted, failed=dto.failed)
+
+
+class ReviewAcceptResponse(IRenderableResponse):
+    """`noesis review accept <id>...`: the decisions, or what they would be without `--yes`.
+
+    Attributes:
+        applied: False for a preview.
+        counts: Requested, accepted and failed.
+        items: One item per record, in the order given.
+    """
+
+    applied: bool
+    counts: ReviewAcceptCountsResponse
+    items: tuple[ReviewAcceptItemResponse, ...]
+
+    @classmethod
+    def from_dto(cls, dto: AcceptManyResultDto) -> ReviewAcceptResponse:
+        """The response for a handler result."""
+        return cls(
+            applied=dto.applied,
+            counts=ReviewAcceptCountsResponse.from_dto(dto.counts),
+            items=tuple(ReviewAcceptItemResponse.from_dto(item) for item in dto.items),
+        )
+
+    def render(self) -> str:
+        lines: list[str] = [item.render() for item in self.items]
         if not self.applied:
             lines.append("preview only: pass --yes to apply")
         return "\n".join(lines)
@@ -363,6 +407,7 @@ class ReviewQueueItemResponse(FrozenObject):
         predicate: Predicate (assertion).
         subject_id: Subject (assertion).
         object_id: Object (assertion).
+        head_revision: Head revision (knowledge); None for an assertion.
         applicability: Project key and tags.
         requires: `user` or `agent_or_user`.
         decidable_by_caller: Whether the calling actor may decide it.
@@ -376,6 +421,7 @@ class ReviewQueueItemResponse(FrozenObject):
     predicate: str | None = None
     subject_id: str | None = None
     object_id: str | None = None
+    head_revision: int | None = None
     applicability: ReviewQueueApplicabilityResponse
     requires: str | None = None
     decidable_by_caller: bool | None = None
@@ -392,6 +438,7 @@ class ReviewQueueItemResponse(FrozenObject):
             predicate=dto.predicate,
             subject_id=dto.subject_id,
             object_id=dto.object_id,
+            head_revision=dto.head_revision,
             applicability=ReviewQueueApplicabilityResponse(
                 project_key=dto.project_key, tags=dto.tags
             ),
@@ -428,7 +475,8 @@ class ReviewQueueResponse(IRenderableResponse):
         for item in self.items:
             what: str = item.title or f"{item.subject_id} {item.predicate} {item.object_id}"
             who: str = "you may decide" if item.decidable_by_caller else f"needs {item.requires}"
-            lines.append(f"{item.id} {item.type}: {what} ({who})")
+            ref: str = item.id if item.head_revision is None else f"{item.id}@{item.head_revision}"
+            lines.append(f"{ref} {item.type}: {what} ({who})")
         if self.next_cursor:
             lines.append(f"next: --cursor {self.next_cursor}")
         return "\n".join(lines)

@@ -95,7 +95,7 @@ class AcceptAssertionHandler(IHandler[AcceptAssertionCommand, AcceptResultDto]):
             StatusConflictError: A concurrent decision won.
         """
         support: ReviewSupport = self._support
-        prelude: Prelude = await support.prelude(action, ACCEPT_COMMAND)
+        prelude: Prelude = await support.prelude(action, ACCEPT_COMMAND, derive_key=True)
         if prelude.replay is not None:
             return await self._with_effect(
                 action, result_from(prelude.replay, AcceptResultDto), prelude.replay
@@ -157,7 +157,7 @@ class AcceptAssertionHandler(IHandler[AcceptAssertionCommand, AcceptResultDto]):
                     extra[PENDING_EFFECT] = {"object_id": assertion.object_id.value}
                 entry: LedgerEntry = LedgerEntry(
                     space_id=prelude.space_id,
-                    key=action.idempotency_key or "",
+                    key=prelude.key,
                     command=ACCEPT_COMMAND,
                     fingerprint=prelude.fingerprint,
                     record_id=assertion.id,

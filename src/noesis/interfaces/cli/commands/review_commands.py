@@ -6,12 +6,13 @@ handlers'. Without `--yes` a command runs every check and writes nothing.
 """
 
 import asyncio
+import re
 from typing import Annotated
 
 import typer
 
 from noesis.bounded_context.knowledge.application.dtos import (
-    AcceptResultDto,
+    AcceptManyResultDto,
     AutoApproveResultDto,
     BulkAcceptResultDto,
     RepairResultDto,
@@ -20,11 +21,9 @@ from noesis.bounded_context.knowledge.application.dtos import (
     ReviewQueuePageDto,
     ReviewStateDto,
 )
-from noesis.bounded_context.knowledge.application.handlers.commands.accept_assertion_handler import (
-    AcceptAssertionCommand,
-)
-from noesis.bounded_context.knowledge.application.handlers.commands.accept_knowledge_handler import (
-    AcceptKnowledgeCommand,
+from noesis.bounded_context.knowledge.application.handlers.commands.accept_records_handler import (
+    AcceptRecordsCommand,
+    AcceptTarget,
 )
 from noesis.bounded_context.knowledge.application.handlers.commands.auto_approve_knowledge_handler import (
     AutoApproveKnowledgeCommand,
@@ -50,6 +49,7 @@ from noesis.bounded_context.knowledge.application.handlers.queries.list_review_d
 from noesis.bounded_context.knowledge.application.handlers.queries.list_review_queue_handler import (
     ListReviewQueueQuery,
 )
+from noesis.bounded_context.knowledge.application.services.review_support import reviewable_state
 from noesis.bounded_context.knowledge.domain.value_objects import (
     Actor,
     AssertionPredicateEnum,
@@ -60,7 +60,6 @@ from noesis.bounded_context.knowledge.domain.value_objects import (
     Tag,
 )
 from noesis.core import Environment
-from noesis.exceptions import RecordNotFoundError, RecordNotReviewableError
 from noesis.interfaces.cli import output
 from noesis.interfaces.cli.actor import resolve_actor
 from noesis.interfaces.cli.bootstrap import KnowledgeHandlers, with_auto_approve, with_knowledge
@@ -103,19 +102,7 @@ async def _state_of(
     states: list[ReviewStateDto] = await handlers.get_review_states.handle(
         GetReviewStatesQuery(space_key=space_key, record_ids=(record_id,))
     )
-    if not states:
-        raise RecordNotFoundError(
-            f"No record {record_id.value} in this space.",
-            {"record_id": record_id.value},
-            next_steps=["Check the id and the active space."],
-        )
-    state: ReviewStateDto = states[0]
-    if state.record_type not in ReviewableRecordTypeEnum:
-        raise RecordNotReviewableError(
-            f"A {state.record_type} has no review status.",
-            {"record_id": record_id.value, "record_type": state.record_type},
-        )
-    return state
+    return reviewable_state(states, record_id)
 
 
 @review_app.command("queue")
@@ -163,45 +150,93 @@ def queue(
     output.emit(ReviewQueueResponse.from_dto(page))
 
 
+REVISION_PATTERN: re.Pattern[str] = re.compile(r"[0-9]+")
+
+
+def _parse_ref(context: typer.Context, ref: str) -> tuple[str, int | None]:
+    """Split `<ID>[@<REV>]`; the revision is ASCII digits, at least 1."""
+    record_id, at, revision = ref.partition("@")
+    if not record_id or (at and (not REVISION_PATTERN.fullmatch(revision) or int(revision) < 1)):
+        raise usage(context, f"{ref!r} is not <ID> or <ID>@<REV> (REV is an integer >= 1).", "ID")
+    return record_id, int(revision) if at else None
+
+
+def _check_retract_usage(context: typer.Context, reason: str, idempotency_key: str | None) -> None:
+    if not reason.strip():
+        raise usage(context, "Give a non-empty reason.", "--reason")
+    _check_key(context, idempotency_key)
+
+
+def _check_key(context: typer.Context, idempotency_key: str | None) -> None:
+    if idempotency_key is not None and not idempotency_key.strip():
+        raise usage(context, "--idempotency-key must not be blank.", "--idempotency-key")
+
+
 def _check_accept_usage(
     context: typer.Context,
-    record_id: str | None,
+    refs: list[str],
     tag: str | None,
     all_records: bool,
     expected_revision: int | None,
-    yes: bool,
     idempotency_key: str | None,
-) -> bool:
-    """Validate the shape of `review accept`; True for the bulk form."""
+) -> list[tuple[str, int | None]] | None:
+    """Validate the shape of `review accept`; the parsed `(id, revision)` pairs, or None for bulk."""
+    _check_key(context, idempotency_key)
     if tag is None and not all_records:
-        if record_id is None:
+        if not refs:
             raise usage(context, "Give a record id, or --tag with --all.", "ID")
-        if yes and not idempotency_key:
-            raise usage(context, "--idempotency-key is required with --yes.", "--idempotency-key")
-        return False
+        parsed: list[tuple[str, int | None]] = [_parse_ref(context, ref) for ref in refs]
+        ids: list[str] = [record_id for record_id, _ in parsed]
+        if len(set(ids)) != len(ids):
+            raise usage(context, "A record id appears more than once.", "ID")
+        if expected_revision is not None and any(rev is not None for _, rev in parsed):
+            raise usage(
+                context,
+                "<ID>@<REV> and --expected-revision exclude each other.",
+                "--expected-revision",
+            )
+        if len(parsed) > 1 and expected_revision is not None:
+            raise usage(
+                context,
+                "--expected-revision needs one record; use <ID>@<REV>.",
+                "--expected-revision",
+            )
+        if len(parsed) > 1 and idempotency_key is not None:
+            raise usage(
+                context,
+                "--idempotency-key needs one record; each record derives its own key.",
+                "--idempotency-key",
+            )
+        if expected_revision is not None:
+            parsed = [(parsed[0][0], expected_revision)]
+        return parsed
     if tag is None or not all_records:
         raise usage(context, "The bulk accept needs both --tag and --all.", "--tag")
-    if record_id is not None:
+    if refs:
         raise usage(context, "--tag cannot be combined with a record id.", "ID")
     if expected_revision is not None:
         raise usage(context, "--expected-revision does not apply to --tag.", "--expected-revision")
     if idempotency_key is not None:
         raise usage(context, "--idempotency-key does not apply to --tag.", "--idempotency-key")
-    return True
+    return None
 
 
 @review_app.command("accept")
 def accept(
     context: typer.Context,
-    record_id: Annotated[
-        str | None, typer.Argument(help="Id of the knowledge or assertion to accept.")
+    record_ids: Annotated[
+        list[str] | None,
+        typer.Argument(
+            metavar="[ID[@REV]]...",
+            help="Knowledge or assertion to accept; knowledge needs the head revision: ID@REV.",
+        ),
     ] = None,
     expected_revision: Annotated[
         int | None,
         typer.Option(
             "--expected-revision",
             min=1,
-            help="Knowledge: the head revision you judged (see `record get`).",
+            help="One knowledge record: the head revision you judged (same as ID@REV).",
         ),
     ] = None,
     reason: ReasonOption = None,
@@ -209,7 +244,8 @@ def accept(
     idempotency_key: Annotated[
         str | None,
         typer.Option(
-            "--idempotency-key", help="Key of this decision (required with --yes for an id)."
+            "--idempotency-key",
+            help="One record: key of this decision (default: derived from the request).",
         ),
     ] = None,
     tag: Annotated[
@@ -221,19 +257,21 @@ def accept(
     ] = False,
     as_json: JsonOption = False,
 ) -> None:
-    """Accept a proposed record, or (--tag T --all) every proposed record carrying a tag.
+    """Accept proposed records (ID@REV ...), or (--tag T --all) every proposed record with a tag.
 
-    Without --yes nothing is written: the result shows what would happen. Only the user
-    applies the bulk accept, in a terminal.
+    Records are decided in the order given, each on its own; --reason applies to all. If any
+    fails the exit code is 1 and the error lists every record's outcome. A retry of the same
+    request replays, so it never decides twice. Without --yes nothing is written: the result
+    shows what would happen. Only the user applies the bulk accept, in a terminal.
     """
-    bulk: bool = _check_accept_usage(
-        context, record_id, tag, all_records, expected_revision, yes, idempotency_key
+    refs: list[tuple[str, int | None]] | None = _check_accept_usage(
+        context, record_ids or [], tag, all_records, expected_revision, idempotency_key
     )
     env: Environment = cli_state(context).environment()
     actor: Actor = resolve_actor(env.identity)
     require_user_presence(actor, applying=yes)
     space_key: Key = Key(value=env.knowledge.knowledge_space)
-    if bulk:
+    if refs is None:
         bulk_command = BulkAcceptKnowledgeByTagCommand(
             space_key=space_key,
             actor=actor,
@@ -246,34 +284,20 @@ def accept(
         )
         output.emit(ReviewBulkAcceptResponse.from_dto(bulk_result))
         return
-    target: RecordId = RecordId(value=record_id or "")
-
-    async def run(handlers: KnowledgeHandlers) -> AcceptResultDto:
-        state: ReviewStateDto = await _state_of(handlers, space_key, target)
-        if state.record_type == RecordTypeEnum.KNOWLEDGE.value:
-            return await handlers.accept_knowledge.handle(
-                AcceptKnowledgeCommand(
-                    space_key=space_key,
-                    actor=actor,
-                    apply=yes,
-                    idempotency_key=idempotency_key,
-                    record_id=target,
-                    expected_revision=expected_revision,
-                    reason=reason,
-                )
-            )
-        return await handlers.accept_assertion.handle(
-            AcceptAssertionCommand(
-                space_key=space_key,
-                actor=actor,
-                apply=yes,
-                idempotency_key=idempotency_key,
-                assertion_id=target,
-                reason=reason,
-            )
-        )
-
-    result: AcceptResultDto = asyncio.run(with_knowledge(env, run))
+    command = AcceptRecordsCommand(
+        space_key=space_key,
+        actor=actor,
+        targets=tuple(
+            AcceptTarget(record_id=RecordId(value=record_id), expected_revision=revision)
+            for record_id, revision in refs
+        ),
+        reason=reason,
+        apply=yes,
+        idempotency_key=idempotency_key,
+    )
+    result: AcceptManyResultDto = asyncio.run(
+        with_knowledge(env, lambda handlers: handlers.accept_records.handle(command))
+    )
     output.emit(ReviewAcceptResponse.from_dto(result))
 
 
@@ -285,7 +309,9 @@ def retract(
     yes: YesOption = False,
     idempotency_key: Annotated[
         str | None,
-        typer.Option("--idempotency-key", help="Key of this decision (required with --yes)."),
+        typer.Option(
+            "--idempotency-key", help="Key of this decision (default: derived from the request)."
+        ),
     ] = None,
     as_json: JsonOption = False,
 ) -> None:
@@ -293,10 +319,7 @@ def retract(
 
     Without --yes nothing is written: the result shows what would happen.
     """
-    if not reason.strip():
-        raise usage(context, "Give a non-empty reason.", "--reason")
-    if yes and not idempotency_key:
-        raise usage(context, "--idempotency-key is required with --yes.", "--idempotency-key")
+    _check_retract_usage(context, reason, idempotency_key)
     env: Environment = cli_state(context).environment()
     actor: Actor = resolve_actor(env.identity)
     require_user_presence(actor, applying=yes)

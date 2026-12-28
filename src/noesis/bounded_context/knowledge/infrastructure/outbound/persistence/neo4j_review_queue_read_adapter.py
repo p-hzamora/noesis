@@ -139,6 +139,7 @@ class Neo4jReviewQueueReadAdapter(IReviewQueueReadRepository):
             project_id=node.get("project_id"),
             project_key=row["project_key"],
             tags=tuple(node.get("tags", [])),
+            head_revision=node["head_revision"] if is_knowledge else None,
             evidence_count=None if is_knowledge else len(node.get("evidence_ids", [])),
             consolidation_id=row["consolidation_id"],
         )

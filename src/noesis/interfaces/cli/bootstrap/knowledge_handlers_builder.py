@@ -18,6 +18,9 @@ from noesis.bounded_context.knowledge.application.handlers.commands.accept_asser
 from noesis.bounded_context.knowledge.application.handlers.commands.accept_knowledge_handler import (
     AcceptKnowledgeHandler,
 )
+from noesis.bounded_context.knowledge.application.handlers.commands.accept_records_handler import (
+    AcceptRecordsHandler,
+)
 from noesis.bounded_context.knowledge.application.handlers.commands.apply_supersession_handler import (
     ApplySupersessionHandler,
 )
@@ -145,6 +148,7 @@ class KnowledgeHandlers:
         propose_assertion: Propose an assertion about two records.
         accept_knowledge: Accept proposed knowledge.
         accept_assertion: Accept a proposed assertion (and run a supersession effect).
+        accept_records: Accept one or more records, each through the two accept handlers.
         retract_knowledge: Reject or retract knowledge.
         retract_assertion: Reject or retract an assertion.
         apply_supersession: Run the supersession effect of an accepted `supersedes`.
@@ -172,6 +176,7 @@ class KnowledgeHandlers:
     propose_assertion: ProposeAssertionHandler
     accept_knowledge: AcceptKnowledgeHandler
     accept_assertion: AcceptAssertionHandler
+    accept_records: AcceptRecordsHandler
     retract_knowledge: RetractKnowledgeHandler
     retract_assertion: RetractAssertionHandler
     apply_supersession: ApplySupersessionHandler
@@ -271,6 +276,23 @@ def build_knowledge(client: Neo4jClient, environment: Environment) -> KnowledgeH
         ids=persistence.ids,
         schema=persistence.schema,
     )
+    accept_knowledge = AcceptKnowledgeHandler(
+        uow_factory=persistence.uow_factory,
+        clock=clock,
+        ids=persistence.ids,
+        schema=persistence.schema,
+    )
+    accept_assertion = AcceptAssertionHandler(
+        uow_factory=persistence.uow_factory,
+        clock=clock,
+        ids=persistence.ids,
+        schema=persistence.schema,
+    )
+    get_review_states = GetReviewStatesHandler(
+        read_repository=persistence.review_state_read_repository,
+        records=persistence.read_repository,
+        schema=persistence.schema,
+    )
     return KnowledgeHandlers(
         capture_knowledge=CaptureKnowledgeHandler(
             uow_factory=persistence.uow_factory,
@@ -305,17 +327,12 @@ def build_knowledge(client: Neo4jClient, environment: Environment) -> KnowledgeH
             ids=persistence.ids,
             schema=persistence.schema,
         ),
-        accept_knowledge=AcceptKnowledgeHandler(
-            uow_factory=persistence.uow_factory,
-            clock=clock,
-            ids=persistence.ids,
-            schema=persistence.schema,
-        ),
-        accept_assertion=AcceptAssertionHandler(
-            uow_factory=persistence.uow_factory,
-            clock=clock,
-            ids=persistence.ids,
-            schema=persistence.schema,
+        accept_knowledge=accept_knowledge,
+        accept_assertion=accept_assertion,
+        accept_records=AcceptRecordsHandler(
+            accept_knowledge=accept_knowledge,
+            accept_assertion=accept_assertion,
+            review_states=get_review_states,
         ),
         retract_knowledge=RetractKnowledgeHandler(
             uow_factory=persistence.uow_factory,
@@ -369,11 +386,7 @@ def build_knowledge(client: Neo4jClient, environment: Environment) -> KnowledgeH
             records=persistence.read_repository,
             schema=persistence.schema,
         ),
-        get_review_states=GetReviewStatesHandler(
-            read_repository=persistence.review_state_read_repository,
-            records=persistence.read_repository,
-            schema=persistence.schema,
-        ),
+        get_review_states=get_review_states,
         register_catalog_entry=register_catalog_entry,
         revise_catalog_entry=revise_catalog_entry,
         list_catalog_entries=ListCatalogEntriesHandler(

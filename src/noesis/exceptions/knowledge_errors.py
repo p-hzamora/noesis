@@ -277,3 +277,9 @@ class RememberPartiallyAppliedError(ApplicationException):
     """A record was remembered but a requested assertion failed; the metadata lists each one."""
 
     __error_code__ = "KNOWLEDGE_296_REMEMBER_PARTIALLY_APPLIED"
+
+
+class ReviewAcceptIncompleteError(ApplicationException):
+    """Accepting several records: at least one failed; the metadata lists every record's outcome."""
+
+    __error_code__ = "KNOWLEDGE_297_REVIEW_ACCEPT_INCOMPLETE"

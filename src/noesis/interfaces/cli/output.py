@@ -89,11 +89,18 @@ def emit_error(error: AppException) -> None:
     lines: list[str] = [f"error [{error.error_code}]: {error.message}"]
     for key, value in error.metadata.items():
         if isinstance(value, list):
-            lines += [f"  {key}: {item}" for item in value]
+            lines += [f"  {key}: {_flat(item)}" for item in value]
         else:
-            lines.append(f"  {key}: {value}")
+            lines.append(f"  {key}: {_flat(value)}")
     lines += [f"  next: {step}" for step in error.next_steps]
     sys.stderr.write("\n".join(lines) + "\n")
+
+
+def _flat(value: object) -> object:
+    """A metadata dict as `name=value ...` on one line (a person reads these); others as is."""
+    if not isinstance(value, dict):
+        return value
+    return " ".join(f"{name}={item}" for name, item in value.items() if item not in (None, [], ()))
 
 
 def warn(message: str) -> None:

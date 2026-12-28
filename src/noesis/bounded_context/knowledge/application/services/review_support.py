@@ -1,8 +1,10 @@
 """What the review command handlers share: the common prelude, ledger replay and space lookup."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from noesis.bounded_context.knowledge.application.dtos import ReviewStateDto
 from noesis.bounded_context.knowledge.application.handlers.types import (
     KnowledgeUnitOfWorkFactory,
 )
@@ -26,8 +28,20 @@ from noesis.bounded_context.knowledge.application.services.schema_steps import (
     REVIEW_STEP,
     require_steps,
 )
-from noesis.bounded_context.knowledge.domain.value_objects import Actor, Key, SpaceId
-from noesis.exceptions import EntryAlreadyExistsError, InvalidRecordError, SpaceNotFoundError
+from noesis.bounded_context.knowledge.domain.value_objects import (
+    Actor,
+    Key,
+    RecordId,
+    ReviewableRecordTypeEnum,
+    SpaceId,
+)
+from noesis.exceptions import (
+    EntryAlreadyExistsError,
+    InvalidRecordError,
+    RecordNotFoundError,
+    RecordNotReviewableError,
+    SpaceNotFoundError,
+)
 from noesis.shared_kernel.application.dtos import BaseDto
 from noesis.shared_kernel.application.ports.clock import IClock
 from noesis.shared_kernel.domain import JsonValue
@@ -43,7 +57,7 @@ class ReviewMutationCommand(FrozenObject):
         space_key: Key of the active space.
         actor: Who acts.
         apply: False for a preview: every check runs, nothing is written.
-        idempotency_key: Caller-chosen key; required to apply.
+        idempotency_key: Caller-chosen key; required to apply, unless the handler derives one.
     """
 
     space_key: Key
@@ -60,11 +74,13 @@ class Prelude:
         space_id: The command's space.
         fingerprint: Request fingerprint; empty for a preview.
         replay: The ledger entry to replay, or None.
+        key: The ledger key to use (given or derived); empty for a preview.
     """
 
     space_id: SpaceId
     fingerprint: str
     replay: LedgerEntry | None
+    key: str = ""
 
 
 async def require_space_id(records: IRecordReadRepository, key: Key) -> SpaceId:
@@ -81,6 +97,28 @@ async def require_space_id(records: IRecordReadRepository, key: Key) -> SpaceId:
             next_steps=["Run `noesis store init` or check the configured space key."],
         )
     return space_id
+
+
+def reviewable_state(states: Sequence[ReviewStateDto], record_id: RecordId) -> ReviewStateDto:
+    """The review state of `record_id` among `states`.
+
+    Raises:
+        RecordNotFoundError: Unknown id, or a record of another space.
+        RecordNotReviewableError: The record's type has no status.
+    """
+    state: ReviewStateDto | None = next((s for s in states if s.record_id == record_id.value), None)
+    if state is None:
+        raise RecordNotFoundError(
+            f"No record {record_id.value} in this space.",
+            {"record_id": record_id.value},
+            next_steps=["Check the id and the active space."],
+        )
+    if state.record_type not in ReviewableRecordTypeEnum:
+        raise RecordNotReviewableError(
+            f"A {state.record_type} has no review status.",
+            {"record_id": record_id.value, "record_type": state.record_type},
+        )
+    return state
 
 
 def result_extra(result: BaseDto) -> dict[str, JsonValue]:
@@ -116,8 +154,16 @@ class ReviewSupport:
         """Fail unless the `core` and `review` steps are applied."""
         await require_steps(self.schema, CORE_STEP, REVIEW_STEP)
 
-    async def prelude(self, command: ReviewMutationCommand, ledger_command: str) -> Prelude:
+    async def prelude(
+        self, command: ReviewMutationCommand, ledger_command: str, *, derive_key: bool = False
+    ) -> Prelude:
         """Schema, space, then (when applying) the key and the ledger replay.
+
+        Args:
+            command: The command.
+            ledger_command: The ledger command name.
+            derive_key: Build `<ledger command>:<fingerprint hex>` when the command has no key,
+                so a retry of the same request replays. Otherwise a missing key is an error.
 
         Raises:
             StoreNotInitialisedError: A required step is missing.
@@ -129,19 +175,21 @@ class ReviewSupport:
         space_id: SpaceId = await self.references.resolve_space(command.space_key)
         if not command.apply:
             return Prelude(space_id=space_id, fingerprint="", replay=None)
+        fingerprint: str = fingerprint_request(ledger_command, command, exclude={"idempotency_key"})
         key: str | None = command.idempotency_key
+        if key is None and derive_key:
+            key = f"{ledger_command}:{fingerprint.removeprefix('sha256:')}"
         if not key:
             raise InvalidRecordError(
                 "Applying this command needs an idempotency key.",
                 next_steps=["Pass --idempotency-key."],
             )
-        fingerprint: str = fingerprint_request(ledger_command, command, exclude={"idempotency_key"})
         replay: LedgerEntry | None = replay_of(
             await read_ledger(self.uow_factory, space_id, key),
             command=ledger_command,
             fingerprint=fingerprint,
         )
-        return Prelude(space_id=space_id, fingerprint=fingerprint, replay=replay)
+        return Prelude(space_id=space_id, fingerprint=fingerprint, replay=replay, key=key)
 
     async def raced(
         self,
@@ -151,10 +199,10 @@ class ReviewSupport:
         prelude: Prelude,
     ) -> LedgerEntry | None:
         """An identical request that committed while this one waited for the record lock."""
-        if not command.apply or command.idempotency_key is None:
+        if not command.apply or not prelude.key:
             return None
         return replay_of(
-            await uow.ledger.get(prelude.space_id, command.idempotency_key),
+            await uow.ledger.get(prelude.space_id, prelude.key),
             command=ledger_command,
             fingerprint=prelude.fingerprint,
         )
@@ -167,9 +215,8 @@ class ReviewSupport:
         prelude: Prelude,
     ) -> LedgerEntry:
         """The entry an identical concurrent request wrote; re-raises `error` when none."""
-        key: str = command.idempotency_key or ""
         found: LedgerEntry | None = replay_of(
-            await read_ledger(self.uow_factory, prelude.space_id, key),
+            await read_ledger(self.uow_factory, prelude.space_id, prelude.key),
             command=ledger_command,
             fingerprint=prelude.fingerprint,
         )

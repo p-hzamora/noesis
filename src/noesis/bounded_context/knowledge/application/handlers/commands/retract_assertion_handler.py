@@ -72,7 +72,7 @@ class RetractAssertionHandler(IHandler[RetractAssertionCommand, RetractResultDto
             StatusConflictError: A concurrent decision won.
         """
         support: ReviewSupport = self._support
-        prelude: Prelude = await support.prelude(action, RETRACT_COMMAND)
+        prelude: Prelude = await support.prelude(action, RETRACT_COMMAND, derive_key=True)
         if prelude.replay is not None:
             return result_from(prelude.replay, RetractResultDto)
         try:
@@ -125,7 +125,7 @@ class RetractAssertionHandler(IHandler[RetractAssertionCommand, RetractResultDto
                 await uow.ledger.record(
                     LedgerEntry(
                         space_id=prelude.space_id,
-                        key=action.idempotency_key or "",
+                        key=prelude.key,
                         command=RETRACT_COMMAND,
                         fingerprint=prelude.fingerprint,
                         record_id=assertion.id,
