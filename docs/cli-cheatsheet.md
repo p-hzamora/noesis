@@ -12,6 +12,7 @@
 | See whether a commit batch reached the curator | `noesis capture runs --session SESSION_ID` |
 | Check whether your last commit was captured, from any terminal | `noesis capture runs --limit 5` |
 | Find proposed knowledge awaiting review | `noesis review queue --type knowledge` |
+| Accept several proposed records at once | `noesis review accept ID@REV ID@REV --yes` |
 | Preview which proposed knowledge noesis would accept itself | `noesis review auto-approve --project KEY` (add `--yes` to apply) |
 
 Run project commands from the relevant Git checkout. For capture, use the session ID printed by `capture on`. Claude’s hooks collect eligible commits into a work brief. In live mode, the curator decides what to keep. In dry-run mode, the journal shows the brief without running the curator.
@@ -254,7 +255,7 @@ List the assertions about a record, ascending id, with the state of both ends.
 
 ### `noesis review queue`
 
-List proposed knowledge and assertions, ascending id, and who may decide each.
+List proposed knowledge and assertions, ascending id, and who may decide each. Text output prints `ID@REV` for knowledge (paste it into `review accept`) and a bare `ID` for assertions; JSON items carry `head_revision`.
 
 | Argument or flag | Meaning |
 |---|---|
@@ -265,17 +266,19 @@ List proposed knowledge and assertions, ascending id, and who may decide each.
 | `--limit LIMIT` | Page size (a positive integer). (default 50) |
 | `--cursor CURSOR` | The previous page's next_cursor. |
 
-### `noesis review accept [RECORD_ID]`
+### `noesis review accept [ID[@REV]]...`
 
-Accept a proposed record, or (--tag T --all) every proposed record carrying a tag.
+Accept proposed records (ID@REV ...), or (--tag T --all) every proposed record with a tag.
+
+Records are decided in the order given, each on its own; `--reason` applies to all. If any fails the exit code is 1 and the error lists every record's outcome. A retry of the same request replays, so it never decides twice. JSON success is always a list: `result: {applied, counts, items}`. A preview of a `supersedes` assertion together with its still-proposed subject fails in the preview, because nothing is applied yet. Without `--yes` nothing is written.
 
 | Argument or flag | Meaning |
 |---|---|
-| `RECORD_ID` | Id of the knowledge or assertion to accept. |
-| `--expected-revision EXPECTED_REVISION` | Knowledge: the head revision you judged (see `record get`). |
+| `ID[@REV]` | Knowledge or assertion to accept; knowledge needs the head revision: `ID@REV`. Repeatable. |
+| `--expected-revision EXPECTED_REVISION` | One knowledge record: the head revision you judged (same as ID@REV). |
 | `--reason REASON` | Why; stored on the decision. |
 | `--yes` | Apply the decision (without it, only preview it). |
-| `--idempotency-key IDEMPOTENCY_KEY` | Key of this decision (required with --yes for an id). |
+| `--idempotency-key IDEMPOTENCY_KEY` | One record: key of this decision (default: derived from the request). |
 | `--tag TAG` | Bulk accept: every proposed knowledge record with this tag. |
 | `--all` | Bulk accept: confirms the whole tag. |
 
@@ -300,7 +303,7 @@ Reject a proposed record or retract an accepted one; nothing is deleted.
 | `RECORD_ID` | Id of the knowledge or assertion. (required) |
 | `--reason REASON` | Why (required; stored). (required) |
 | `--yes` | Apply the decision (without it, only preview it). |
-| `--idempotency-key IDEMPOTENCY_KEY` | Key of this decision (required with --yes). |
+| `--idempotency-key IDEMPOTENCY_KEY` | Key of this decision (default: derived from the request). |
 
 ### `noesis review log RECORD_ID`
 

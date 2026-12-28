@@ -10,8 +10,8 @@ noesis assertion propose --predicate supports|contradicts|supersedes|recommends 
   --source <kind>:<locator> [--project <key>] [--tag <tag>]... --idempotency-key <key> --json
 noesis assertion list --about <ID> [--role subject|object|evidence|any] [--predicate <p>]... [--status <s>]... --json
 noesis review queue [--project <key> | --global] [--type knowledge|assertion] [--predicate <p>] [--limit <n>, default 50] [--cursor <c>] --json
-noesis review accept <ID> [--expected-revision <N>] [--reason "<why>"] [--yes --idempotency-key <key>] --json
-noesis review retract <ID> --reason "<why>" [--yes --idempotency-key <key>] --json
+noesis review accept <ID>@<REV> [<ID>@<REV> | <ID>]... [--reason "<why>"] [--yes] --json
+noesis review retract <ID> --reason "<why>" [--yes] --json
 noesis review log <ID> --json
 noesis review repair [--yes] --json
 noesis review auto-approve [--project <key>] [--limit <n>] [--cursor <c>] [--dry-run | --yes] --json
@@ -23,11 +23,31 @@ noesis review auto-approve [--project <key>] [--limit <n>] [--cursor <c>] [--dry
   over Assertion, in one project; it may be proposed while its subject is still `proposed`.
 - Without `--yes`, `review accept`, `review retract` and `review repair` only preview: they run
   every check, print the result with `applied: false` and write nothing. Accepting Knowledge needs
-  `--expected-revision` (the head from `record get`); accepting an Assertion does not.
+  the head revision you judged, as `<ID>@<REV>` (`review queue` prints it that way; `record get`
+  shows it); accepting an Assertion takes a bare `<ID>`. The old form `<ID> --expected-revision <N>`
+  still works for one record.
+- `review accept` takes several ids and decides them in the order given, each in its own
+  transaction; `--reason` applies to all. One failing record does not stop the others. A store-wide
+  failure (store down, missing schema step) stops the run: the error then carries
+  `accepted_before_failure` and the ids written, and a rerun of the same command replays them.
+  `--idempotency-key` is optional on `review accept` and `review retract`: noesis derives it from
+  the request, so repeating the same command replays instead of deciding twice. A different
+  `--reason` is a different request. An explicit key is allowed for one id only.
+- The JSON of `review accept` is always a list: `result: {applied, counts: {requested, accepted,
+  failed}, items: [...]}` with one item per id (id, outcome, type, status, pinned_revision,
+  decision_seq, basis, effects, conflicts, applied, replayed). In a preview `accepted` counts what
+  would be accepted and `outcome` is `would_accept`. If any record failed, the exit code is 1 and
+  `error.code` is `KNOWLEDGE_297_REVIEW_ACCEPT_INCOMPLETE`; `error.metadata` holds the same
+  `applied`, `counts` and `items`, every record included, a failed item with `code`, `message`
+  and `next_steps`. With one id the original error and code are returned as they are.
+- A preview of a `supersedes` assertion together with its still-proposed subject fails in the
+  preview (`KNOWLEDGE_222`), because nothing is applied yet: accept the subject first, then the
+  assertion in a later call.
 - What you may decide: an agent accepts, rejects or retracts only a record whose project is named
   (for `supersedes`, the same project on both ends), and accepts an assertion only with at least one
   evidence record. Everything space-wide is the user's. `review queue` shows `requires`
-  (`user` or `agent_or_user`) and `decidable_by_caller` for each item; leave the others alone.
+  (`user` or `agent_or_user`) and `decidable_by_caller` for each item, and `head_revision` for
+  knowledge (text output: `<ID>@<REV>`, ready to paste); leave the others alone.
 - Accepting a `supersedes` marks the object `superseded` (its `effective_status` reads that at once).
   If the process died in between, repeat the same accept (same key) or run `review repair --yes`.
   Nothing is deleted: `record get` still returns retracted and superseded records, and
@@ -52,8 +72,9 @@ noesis review auto-approve [--project <key>] [--limit <n>] [--cursor <c>] [--dry
   accept needs evidence (propose with `--evidence`), `KNOWLEDGE_220` another decision won (`review
   log`, re-evaluate), `KNOWLEDGE_221` the same statement is already live (`metadata.existing_id`),
   `KNOWLEDGE_222` an end is retracted, superseded or, for `supersedes`, not both accepted (accept
-  the subject first), `KNOWLEDGE_223` Knowledge accept without `--expected-revision`,
-  `KNOWLEDGE_224` the record has no status (an Experience, Source, Project), `INTERFACE_006` above.
+  the subject first), `KNOWLEDGE_223` Knowledge accept without a revision (`<ID>@<REV>`),
+  `KNOWLEDGE_224` the record has no status (an Experience, Source, Project), `KNOWLEDGE_297`
+  several ids and at least one failed (see above), `INTERFACE_006` above.
   A usage error is exit 2. The same key with another request is `KNOWLEDGE_203`.
 
 ## Consolidation (overlapping accepted Knowledge)

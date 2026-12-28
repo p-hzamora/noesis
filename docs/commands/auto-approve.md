@@ -74,7 +74,7 @@ Text output prints one line per item.
 noesis review auto-approve --project docs --json            # preview (same as --dry-run)
 noesis review auto-approve --project docs --yes --json      # apply
 noesis review log <id> --json                               # actor auto-approve, basis auto_approval
-noesis review retract <id> --reason "wrong" --yes --idempotency-key <key> --json
+noesis review retract <id> --reason "wrong" --yes --json
 ```
 
 Preview of three proposals, one of them a near copy of another:
@@ -94,7 +94,7 @@ the reason, not the actor.
 ## Audit, undo, rerun
 
 - Every automatic acceptance is a normal review decision: `review log <id>` lists it,
-  `review retract <id> --reason ... --yes --idempotency-key ...` undoes it. Nothing is deleted.
+  `review retract <id> --reason ... --yes` undoes it. Nothing is deleted.
 - Rerunning is safe. Only `proposed` records are read, so an accepted one never returns; each
   accept also carries the derived key `auto-approve:<record_id>:<head_revision>`, so a crash and
   rerun replays instead of writing twice (`replayed: true`). `skip` and `revise` verdicts are not

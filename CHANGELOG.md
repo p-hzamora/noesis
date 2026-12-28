@@ -7,6 +7,25 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking (JSON):** `noesis review accept --json` now always returns a list:
+  `result: {applied, counts: {requested, accepted, failed}, items: [...]}`, also for one id. Each
+  item holds the fields a single accept returned before (plus `outcome`). Scripts that read
+  `result.status`, `result.basis` and the like must read `result.items[0]` instead. Bulk
+  `--tag T --all` output is unchanged.
+- `review accept` takes several ids (`ID@REV`, bare `ID` for assertions), decided in order, each in
+  its own transaction. If any fails the exit code is 1 and `error.code` is
+  `KNOWLEDGE_297_REVIEW_ACCEPT_INCOMPLETE`, with every record's outcome in `error.metadata`; with
+  one id the original error and code are unchanged. A store-wide failure stops the run and reports
+  what was accepted before it.
+- `--idempotency-key` is optional on `review accept` and `review retract`: when absent it is derived
+  from the request (`review.accept:<hash>`, `review.retract:<hash>`), so a retry replays. A
+  different `--reason` is a different request. Consolidation and `assertion propose` still require it.
+- `review queue` prints `ID@REV` for knowledge and a bare `ID` for assertions; JSON items gain
+  `head_revision` (null for assertions).
+- In text mode, an error whose metadata lists records shows each one on its own `name=value` line.
+
 ## [0.2.0] - 2026-12-11
 
 ### Changed

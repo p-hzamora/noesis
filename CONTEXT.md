@@ -124,9 +124,12 @@ What `catalog check` finds when it compares an entry with what a runtime has ins
 stored; only `available` means usable.
 
 **Idempotency key**:
-The caller's required token on every mutating `record` command. The same key and request returns the
+The token that makes a retry safe on every mutating command. The same key and request returns the
 original result without writing; the same key with a different request is rejected. Kept
-indefinitely in the ledger.
+indefinitely in the ledger. `record` commands, `assertion propose` and the consolidation commands
+require it. `remember`, `review accept` and `review retract` make it optional: when absent it is
+derived from the request (`remember:<hash>`, `review.accept:<hash>`, `review.retract:<hash>`), so
+repeating the same request replays. Changing any field, such as `--reason`, changes the key.
 
 **Schema step**:
 A named, additive, idempotent change to the store's schema (`core` is the first). `noesis store
